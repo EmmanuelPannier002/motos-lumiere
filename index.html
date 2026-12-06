@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Motos Lumière — duel néon en ligne</title>
+<!-- Police pour le nom du circuit en hindi (écriture devanagari) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
     --fond: #04050a;
@@ -15,7 +19,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte);
-    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; overflow: hidden; }
+    font-family: "Segoe UI", system-ui, -apple-system, "Noto Sans Devanagari", sans-serif; overflow: hidden; }
   canvas#jeu { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   .cache { display: none !important; }
 
@@ -64,6 +68,8 @@
     border: 1px solid #2b3360; box-shadow: none; font-size: 13px; font-weight: 600; }
   .circuit-carte canvas { display: block; width: 100%; height: auto; margin-bottom: 4px; }
   .circuit-carte.choisi { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.3); }
+  .circuit-carte .nom { display: block; font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif; line-height: 1.35; }
+  .circuit-carte small { display: block; font-size: 10.5px; font-weight: 400; color: var(--gris); margin-top: 1px; }
 
   .code-geant { font-size: 54px; font-weight: 800; letter-spacing: 14px; text-align: center; margin: 8px 0;
     color: #fff; text-shadow: 0 0 14px var(--cyan); font-family: ui-monospace, Menlo, monospace; }
@@ -154,6 +160,7 @@
 <div id="ecran-resultats" class="modal cache">
   <div class="carte">
     <h2 id="res-titre">Arrivée</h2>
+    <p id="res-circuit" class="sous-titre" style="margin:-8px 0 8px"></p>
     <table id="res-table"></table>
     <p id="res-info"></p>
     <button id="btn-rejouer">Rejouer</button>
@@ -223,6 +230,13 @@ const DELAI_ENTRE_TIRS_MS     = 400;   // délai minimal entre deux tirs
 const FACTEUR_RALENTI         = 0.5;   // vitesse divisée par deux quand on est touché…
 const DUREE_RALENTI_MS        = 1500;  // …pendant 1,5 s (boost compris)
 const DUREE_IMMUNITE_MS       = 2000;  // puis 2 s d'immunité (la moto clignote)
+
+// --- Décor du circuit « tigre » (purement visuel, aucune collision) ---
+const MARGE_DECOR        = 420;        // largeur de la zone décorée autour de la piste (px)
+const NB_ARBRES_MAX      = 170;
+const NB_HERBES          = 1400;
+const VITESSE_GANESH     = 22;         // px/s, démarche paisible
+const COULEUR_SOL_JUNGLE = '#0a1a0c';
 
 // --- Simulation et rendu ---
 const PAS_SIMULATION   = 1 / 120;     // pas fixe : même physique quel que soit l'écran
@@ -315,6 +329,27 @@ const CIRCUITS = [
       { s: 0.57, lat: -30 }, { s: 0.69, lat: 0 }, { s: 0.81, lat: 30 }, { s: 0.93, lat: -30 },
     ],
   },
+  {
+    // « Ma petite tigresse » : route de jungle, longue ligne droite, virages enchaînés, deux grandes courbes.
+    // Tracé vérifié : rayon de courbure ≥ 133 px, bords écartés d'au moins 180 px partout.
+    id: 'tigresse', nom: 'मेरी छोटी शेरनी', sousTitre: 'Ma petite tigresse',
+    largeur: 150, couleurBord: '#ff8c1a', halo: '255, 120, 20',
+    lissage: true,
+    style: 'tigre',            // piste tigrée + décor (arbres, tigres, Ganesh)
+    graine: 20250607,          // graine fixe : décor identique sur les deux écrans
+    points: [
+      [1008, 2240], [1904, 2240], [2800, 2240],           // longue ligne droite (boost)
+      [3416, 2128], [3696, 1680], [3640, 1176],           // grande courbe rapide
+      [3304, 851], [2800, 1187], [2296, 851],             // virages enchaînés…
+      [1792, 1187], [1288, 851], [784, 1075],             // …à travers la jungle
+      [470, 1120], [291, 1456], [336, 1904], [582, 2184], // grande courbe du retour
+    ],
+    depart: { x: 1400, y: 2240, angle: 0 },
+    boites: [
+      { s: 0.08, lat: -30 }, { s: 0.2, lat: 30 }, { s: 0.33, lat: 0 }, { s: 0.46, lat: -25 },
+      { s: 0.58, lat: 25 }, { s: 0.71, lat: 0 }, { s: 0.85, lat: -30 },
+    ],
+  },
 ];
 const SUBDIVISIONS = 24;
 
@@ -368,12 +403,15 @@ function construireCircuit(def) {
   for (let i = 1; i < N; i++) chemin.lineTo(xs[i], ys[i]);
   chemin.closePath();
   const m = def.largeur / 2;
-  const c = { id: def.id, nom: def.nom, largeur: def.largeur, couleurBord: def.couleurBord, halo: def.halo,
-    N, xs, ys, lon, cum, L, chemin, minX: minX - m, minY: minY - m, maxX: maxX + m, maxY: maxY + m, boites: [] };
+  const c = { id: def.id, nom: def.nom, sousTitre: def.sousTitre || '', style: def.style || 'neon',
+    largeur: def.largeur, couleurBord: def.couleurBord, halo: def.halo,
+    N, xs, ys, lon, cum, L, chemin, minX: minX - m, minY: minY - m, maxX: maxX + m, maxY: maxY + m, boites: [],
+    decor: null, fond: null };
   c.boites = def.boites.map((b) => {
     const p = pointSur(c, b.s * L);
     return { x: p.x + Math.sin(p.a) * b.lat, y: p.y - Math.cos(p.a) * b.lat };
   });
+  if (c.style === 'tigre') construireDecor(c, def.graine);
   return c;
 }
 
@@ -398,14 +436,16 @@ let Circuit = CIRCUITS_PRETS[CIRCUITS[0].id];   // circuit de la course en cours
 function utiliserCircuit(id) {
   Circuit = CIRCUITS_PRETS[id] || CIRCUITS_PRETS[CIRCUITS[0].id];
   jeu.circuitId = Circuit.id;
+  if (Circuit.decor && !Circuit.fond) construireFond(Circuit);   // dessiné une seule fois
   construireMiniCarte();
 }
 
 const pointA = (s) => pointSur(Circuit, s);
 
 // Point le plus proche de (x, y) sur la ligne centrale + abscisse curviligne s.
-function projeter(x, y) {
-  const { N, xs, ys, lon, cum } = Circuit;
+const projeter = (x, y) => projeterSur(Circuit, x, y);
+function projeterSur(c, x, y) {
+  const { N, xs, ys, lon, cum } = c;
   let best = 0, bd2 = Infinity, bt = 0, bpx = 0, bpy = 0;
   for (let i = 0; i < N; i++) {
     const j = i + 1 === N ? 0 : i + 1;
@@ -417,6 +457,363 @@ function projeter(x, y) {
     if (d2 < bd2) { bd2 = d2; best = i; bt = t; bpx = px; bpy = py; }
   }
   return { px: bpx, py: bpy, dist: Math.sqrt(bd2), s: cum[best] + bt * lon[best] };
+}
+
+/* =====================================================================
+   2 bis. DÉCOR DU CIRCUIT « TIGRE » — jungle, tigres, Ganesh
+   Tout est généré avec une graine fixe : identique sur les deux écrans,
+   sans aucun message réseau. Aucune collision : c'est purement visuel.
+   ===================================================================== */
+
+// Générateur aléatoire à graine (mulberry32) : mêmes nombres sur toutes les machines
+function aleaGraine(graine) {
+  let a = graine >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function construireDecor(c, graine) {
+  const rnd = aleaGraine(graine);
+  const demi = c.largeur / 2;
+  const dist = (x, y) => projeterSur(c, x, y).dist;
+  const zone = { x0: c.minX - MARGE_DECOR, y0: c.minY - MARGE_DECOR, x1: c.maxX + MARGE_DECOR, y1: c.maxY + MARGE_DECOR };
+
+  // Tigres : sur les bas-côtés, répartis le long du tour (l'un se couche et se relève)
+  const tigres = [];
+  [0.13, 0.3, 0.45, 0.6, 0.76, 0.92].forEach((f, i) => {
+    const p = pointSur(c, f * c.L);
+    for (const cote of (i % 2 ? [1, -1] : [-1, 1])) {
+      const lat = cote * (demi + 78);
+      const x = p.x + Math.sin(p.a) * lat, y = p.y - Math.cos(p.a) * lat;
+      if (dist(x, y) < demi + 65) continue;
+      tigres.push({ x, y, a: p.a + (i % 3 === 0 ? Math.PI : 0) + (rnd() - 0.5) * 0.5,
+        taille: 0.95 + rnd() * 0.25, phase: rnd() * 10, dormeur: i === 2 || i === 4, teteAff: 0 });
+      break;
+    }
+  });
+
+  // Arbres de l'Inde : banians, cocotiers, manguiers, neems (jamais sur la piste)
+  const arbres = [];
+  const TYPES = ['banian', 'cocotier', 'manguier', 'neem'];
+  for (let essai = 0; essai < 6000 && arbres.length < NB_ARBRES_MAX; essai++) {
+    const type = TYPES[Math.floor(rnd() * TYPES.length)];
+    const r = type === 'banian' ? 70 + rnd() * 40 : type === 'cocotier' ? 34 + rnd() * 14
+            : type === 'manguier' ? 42 + rnd() * 20 : 36 + rnd() * 18;
+    const x = zone.x0 + rnd() * (zone.x1 - zone.x0), y = zone.y0 + rnd() * (zone.y1 - zone.y0);
+    const g2 = Math.floor(rnd() * 1e9);
+    if (dist(x, y) < demi + 40 + r) continue;
+    if (arbres.some((t) => Math.hypot(t.x - x, t.y - y) < (t.r + r) * 0.85)) continue;
+    if (tigres.some((t) => Math.hypot(t.x - x, t.y - y) < r + 60)) continue;
+    arbres.push({ type, x, y, r, graine: g2 });
+  }
+
+  // Herbe et buissons
+  const herbes = [];
+  for (let i = 0; i < NB_HERBES; i++) {
+    const x = zone.x0 + rnd() * (zone.x1 - zone.x0), y = zone.y0 + rnd() * (zone.y1 - zone.y0);
+    const buisson = rnd() < 0.18, r = 6 + rnd() * 10, rot = rnd() * Math.PI * 2, teinte = rnd();
+    if (dist(x, y) < demi + 30 + r) continue;
+    herbes.push({ x, y, buisson, r, rot, teinte });
+  }
+
+  // Promenade de Ganesh : une suite d'étapes (marche puis pause) calculée une fois pour toutes.
+  // Sa position ne dépend ensuite que de l'horloge de course synchronisée.
+  const autorise = (x, y) => {
+    const d = dist(x, y);
+    return d > demi + 70 && d < demi + 330 && x > zone.x0 + 40 && x < zone.x1 - 40 && y > zone.y0 + 40 && y < zone.y1 - 40;
+  };
+  const segmentAutorise = (ax, ay, bx, by) => {
+    for (let k = 1; k <= 10; k++) if (!autorise(ax + (bx - ax) * k / 10, ay + (by - ay) * k / 10)) return false;
+    return true;
+  };
+  const p0 = pointSur(c, 0.04 * c.L);
+  let gx = p0.x + Math.sin(p0.a) * (demi + 150), gy = p0.y - Math.cos(p0.a) * (demi + 150);
+  for (let k = 0; k < 300 && !autorise(gx, gy); k++) {
+    const p = pointSur(c, rnd() * c.L), lat = (rnd() < 0.5 ? -1 : 1) * (demi + 150);
+    gx = p.x + Math.sin(p.a) * lat; gy = p.y - Math.cos(p.a) * lat;
+  }
+  const etapes = [];
+  let t = 0, dir = 1;
+  for (let i = 0; i < 160; i++) {
+    for (let k = 0; k < 25; k++) {
+      const ang = rnd() * Math.PI * 2, d = 60 + rnd() * 160;
+      const nx = gx + Math.cos(ang) * d, ny = gy + Math.sin(ang) * d;
+      if (!autorise(nx, ny) || !segmentAutorise(gx, gy, nx, ny)) continue;
+      const duree = d / VITESSE_GANESH * 1000;
+      dir = nx >= gx ? 1 : -1;
+      etapes.push({ t0: t, t1: t + duree, x0: gx, y0: gy, x1: nx, y1: ny, dir, marche: true });
+      t += duree; gx = nx; gy = ny;
+      break;
+    }
+    const pause = 1500 + rnd() * 3500;          // il s'arrête un moment, paisiblement
+    etapes.push({ t0: t, t1: t + pause, x0: gx, y0: gy, x1: gx, y1: gy, dir, marche: false });
+    t += pause;
+  }
+  c.decor = { zone, tigres, arbres, herbes, ganesh: { etapes, total: t } };
+}
+
+// Position de Ganesh à un instant de la course (ms) : même résultat sur les deux écrans
+function positionGanesh(c, tc) {
+  const g = c.decor.ganesh, t = ((tc % g.total) + g.total) % g.total;
+  let lo = 0, hi = g.etapes.length - 1;
+  while (lo < hi) { const mid = (lo + hi) >> 1; if (g.etapes[mid].t1 <= t) lo = mid + 1; else hi = mid; }
+  const e = g.etapes[lo], f = (t - e.t0) / (e.t1 - e.t0);
+  return { x: e.x0 + (e.x1 - e.x0) * f, y: e.y0 + (e.y1 - e.y0) * f, dir: e.dir, marche: e.marche };
+}
+
+// --- Fond fixe (sol, herbe, piste tigrée, arbres) dessiné UNE fois dans un canvas hors écran ---
+function construireFond(c) {
+  const z = c.decor.zone, w = z.x1 - z.x0, h = z.y1 - z.y0;
+  const S = Math.min(1, 4400 / Math.max(w, h));
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(w * S); cv.height = Math.ceil(h * S);
+  const g = cv.getContext('2d');
+  g.scale(S, S); g.translate(-z.x0, -z.y0);
+  const rnd = aleaGraine(c.graine ? c.graine + 7 : 7);
+
+  // Sol de jungle avec des taches de lumière et d'ombre
+  g.fillStyle = COULEUR_SOL_JUNGLE; g.fillRect(z.x0, z.y0, w, h);
+  for (let i = 0; i < 260; i++) {
+    const x = z.x0 + rnd() * w, y = z.y0 + rnd() * h, r = 40 + rnd() * 130;
+    g.fillStyle = rnd() < 0.5 ? 'rgba(40, 80, 30, 0.18)' : 'rgba(2, 8, 3, 0.35)';
+    g.beginPath(); g.ellipse(x, y, r, r * (0.5 + rnd() * 0.5), rnd() * 3, 0, Math.PI * 2); g.fill();
+  }
+  for (const hb of c.decor.herbes) dessinerHerbe(g, hb);
+  dessinerPisteTigre(g, c, rnd);
+  const arbres = [...c.decor.arbres].sort((a, b) => a.r - b.r);   // les grands banians par-dessus
+  for (const a of arbres) dessinerArbre(g, a);
+  c.fond = { canvas: cv, x0: z.x0, y0: z.y0, w, h, S };
+  return c.fond;
+}
+
+function dessinerHerbe(g, hb) {
+  const verts = ['#1c5222', '#246a2a', '#2f7d33', '#17431b'];
+  if (hb.buisson) {
+    g.fillStyle = verts[Math.floor(hb.teinte * 4)];
+    for (let k = 0; k < 4; k++) {
+      const a = hb.rot + k * 1.6;
+      g.beginPath(); g.arc(hb.x + Math.cos(a) * hb.r * 0.6, hb.y + Math.sin(a) * hb.r * 0.6, hb.r * 0.7, 0, Math.PI * 2); g.fill();
+    }
+    g.strokeStyle = 'rgba(120, 255, 140, 0.10)'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(hb.x, hb.y, hb.r * 1.2, 0, Math.PI * 2); g.stroke();
+  } else {
+    g.strokeStyle = verts[Math.floor(hb.teinte * 4)]; g.lineWidth = 2; g.lineCap = 'round';
+    g.beginPath();
+    for (let k = 0; k < 5; k++) {
+      const a = hb.rot + (k - 2) * 0.35;
+      g.moveTo(hb.x, hb.y); g.lineTo(hb.x + Math.cos(a) * hb.r, hb.y + Math.sin(a) * hb.r);
+    }
+    g.stroke();
+  }
+}
+
+// Piste « pelage de tigre » : bords orange vif zébrés de noir, surface sombre légèrement zébrée.
+// Les zébrures sont inclinées vers l'arrière, dans le sens du tracé : effet de vitesse.
+function dessinerPisteTigre(g, c, rnd) {
+  const W = c.largeur, demi = W / 2, BANDE = 22, ch = c.chemin;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.strokeStyle = 'rgba(255, 120, 20, 0.10)'; g.lineWidth = W + 2 * BANDE + 56; g.stroke(ch);
+  g.strokeStyle = 'rgba(255, 120, 20, 0.25)'; g.lineWidth = W + 2 * BANDE + 22; g.stroke(ch);
+  g.strokeStyle = '#ff8c1a';                  g.lineWidth = W + 2 * BANDE;      g.stroke(ch);
+
+  // Zébrure : forme effilée aux deux bouts, légèrement courbe, entre deux points (u = le long, v = latéral)
+  const zebrure = (p, cote, u1, v1, u2, v2, largeur, courbe) => {
+    const tx = Math.cos(p.a), ty = Math.sin(p.a), nx = Math.sin(p.a) * cote, ny = -Math.cos(p.a) * cote;
+    const ax = p.x + tx * u1 + nx * v1, ay = p.y + ty * u1 + ny * v1;
+    const bx = p.x + tx * u2 + nx * v2, by = p.y + ty * u2 + ny * v2;
+    const dl = Math.hypot(bx - ax, by - ay) || 1, qx = -(by - ay) / dl, qy = (bx - ax) / dl;
+    const mx = (ax + bx) / 2 + tx * courbe, my = (ay + by) / 2 + ty * courbe;
+    g.beginPath(); g.moveTo(ax, ay);
+    g.quadraticCurveTo(mx + qx * largeur, my + qy * largeur, bx, by);
+    g.quadraticCurveTo(mx - qx * largeur, my - qy * largeur, ax, ay);
+    g.fill();
+  };
+
+  g.fillStyle = '#0b0603';
+  for (let s = 0; s < c.L; s += 24 + rnd() * 22) {
+    const p = pointSur(c, s);
+    for (const cote of [1, -1]) {
+      if (rnd() < 0.12) continue;                          // irrégularité naturelle
+      const debut = demi + BANDE * (0.35 + rnd() * 0.7);   // certaines bandes ne traversent pas tout
+      const incl = 8 + rnd() * 10;
+      zebrure(p, cote, -incl, debut + 3, incl * 0.4, demi - 4, 2.5 + rnd() * 3.5, (rnd() - 0.5) * 9);
+    }
+  }
+  // Liseré lumineux au niveau du mur, puis surface
+  g.strokeStyle = '#ffd08a'; g.lineWidth = W + 5; g.stroke(ch);
+  g.strokeStyle = '#3a1b07'; g.lineWidth = W;     g.stroke(ch);
+  // Zébrures discrètes sur la surface, seulement près des bords (le centre reste lisible)
+  g.fillStyle = 'rgba(0, 0, 0, 0.42)';
+  for (let s = 0; s < c.L; s += 50 + rnd() * 40) {
+    const p = pointSur(c, s);
+    for (const cote of [1, -1]) {
+      if (rnd() < 0.3) continue;
+      const prof = 16 + rnd() * 26;
+      zebrure(p, cote, -28 - rnd() * 14, demi - 3, 6, demi - prof, 1.5 + rnd() * 2, (rnd() - 0.5) * 6);
+    }
+  }
+}
+
+// Arbres vus de dessus, dans le style du jeu (sombres avec un léger liseré lumineux)
+function dessinerArbre(g, a) {
+  const rnd = aleaGraine(a.graine), r = a.r;
+  g.save(); g.translate(a.x, a.y);
+  g.fillStyle = 'rgba(0, 0, 0, 0.35)';                 // ombre portée
+  g.beginPath(); g.ellipse(r * 0.18, r * 0.22, r, r * 0.9, 0, 0, Math.PI * 2); g.fill();
+  const cercle = (x, y, rr, coul) => { g.fillStyle = coul; g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill(); };
+  if (a.type === 'banian') {
+    // Racines aériennes : petits troncs secondaires et racines qui pendent autour de la couronne
+    g.strokeStyle = '#5a3a1e'; g.lineWidth = 2.5; g.lineCap = 'round';
+    for (let k = 0; k < 14; k++) {
+      const an = rnd() * Math.PI * 2, d1 = r * (0.75 + rnd() * 0.2), d2 = r * (1.05 + rnd() * 0.25);
+      g.beginPath(); g.moveTo(Math.cos(an) * d1, Math.sin(an) * d1); g.lineTo(Math.cos(an) * d2, Math.sin(an) * d2); g.stroke();
+      cercle(Math.cos(an) * d2, Math.sin(an) * d2, 3 + rnd() * 4, '#6b4626');
+    }
+    for (let k = 0; k < 9; k++) {
+      const an = rnd() * Math.PI * 2, d = rnd() * r * 0.55;
+      cercle(Math.cos(an) * d, Math.sin(an) * d, r * (0.38 + rnd() * 0.22), k % 2 ? '#1d4a1f' : '#24592a');
+    }
+    for (let k = 0; k < 6; k++) {
+      const an = rnd() * Math.PI * 2, d = rnd() * r * 0.5;
+      cercle(Math.cos(an) * d - r * 0.1, Math.sin(an) * d - r * 0.1, r * 0.18, 'rgba(70, 150, 70, 0.35)');
+    }
+  } else if (a.type === 'cocotier') {
+    // Palmes rayonnantes avec leur nervure, noix de coco au centre
+    const nb = 7 + Math.floor(rnd() * 3), rot = rnd() * Math.PI;
+    for (let k = 0; k < nb; k++) {
+      const an = rot + (k / nb) * Math.PI * 2 + (rnd() - 0.5) * 0.3, lg = r * (0.85 + rnd() * 0.25);
+      g.save(); g.rotate(an);
+      g.fillStyle = k % 2 ? '#2f8a3a' : '#277a32';
+      g.beginPath(); g.moveTo(0, 0);
+      g.quadraticCurveTo(lg * 0.5, -lg * 0.22, lg, lg * 0.08);
+      g.quadraticCurveTo(lg * 0.5, lg * 0.18, 0, 0); g.fill();
+      g.strokeStyle = 'rgba(10, 40, 12, 0.8)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(lg * 0.5, -lg * 0.02, lg, lg * 0.08); g.stroke();
+      g.restore();
+    }
+    for (let k = 0; k < 3; k++) cercle(Math.cos(k * 2.1) * 5, Math.sin(k * 2.1) * 5, 4.5, '#7a5226');
+  } else if (a.type === 'manguier') {
+    // Couronne ronde et dense, quelques mangues
+    cercle(0, 0, r * 0.82, '#1f5a22');
+    for (let k = 0; k < 8; k++) { const an = (k / 8) * Math.PI * 2 + rnd() * 0.4; cercle(Math.cos(an) * r * 0.62, Math.sin(an) * r * 0.62, r * 0.36, k % 2 ? '#1f5a22' : '#22622a'); }
+    cercle(-r * 0.2, -r * 0.2, r * 0.35, 'rgba(90, 170, 80, 0.28)');
+    for (let k = 0; k < 5; k++) { const an = rnd() * Math.PI * 2, d = rnd() * r * 0.7; cercle(Math.cos(an) * d, Math.sin(an) * d, 3, '#f5b82e'); }
+  } else {
+    // Neem : feuillage léger et plumeux
+    for (let k = 0; k < 70; k++) {
+      const an = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * r;
+      g.fillStyle = k % 3 ? '#3c8f3a' : '#2c7030';
+      g.beginPath(); g.ellipse(Math.cos(an) * d, Math.sin(an) * d, 7, 3.5, rnd() * 3, 0, Math.PI * 2); g.fill();
+    }
+  }
+  g.strokeStyle = 'rgba(120, 255, 140, 0.13)'; g.lineWidth = 2;   // liseré néon discret
+  g.beginPath(); g.arc(0, 0, r * 0.98, 0, Math.PI * 2); g.stroke();
+  g.restore();
+}
+
+// Tigre vu de dessus : corps orange rayé de noir, queue qui ondule, tête qui suit la moto la plus proche
+function dessinerTigre(g, t, tete, couche, queue) {
+  g.save(); g.translate(t.x, t.y); g.rotate(t.a); g.scale(t.taille, t.taille);
+  const ell = (x, y, rx, ry, coul) => { g.fillStyle = coul; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+  ell(4, 6, 42, 20, 'rgba(0, 0, 0, 0.35)');            // ombre
+  // Queue (anneaux noirs)
+  g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-30, 0); g.quadraticCurveTo(-48, queue * 14, -64, queue * 24);
+  g.strokeStyle = '#ff8c1a'; g.lineWidth = 5; g.stroke();
+  g.setLineDash([4, 6]); g.strokeStyle = '#120802'; g.lineWidth = 5.5; g.stroke(); g.setLineDash([]);
+  ell(-64, queue * 24, 3.5, 3.5, '#120802');
+  // Pattes : debout (sur les côtés) ou couché (pattes avant allongées)
+  const ry = 13 + 4 * couche;
+  if (couche < 1) {
+    g.globalAlpha = 1 - couche;
+    for (const [x, y] of [[18, 1], [18, -1], [-18, 1], [-18, -1]]) ell(x, y * (ry + 3), 7, 4, '#d96f10');
+    g.globalAlpha = 1;
+  }
+  if (couche > 0) {
+    g.globalAlpha = couche;
+    ell(42, 7, 8, 4, '#d96f10'); ell(42, -7, 8, 4, '#d96f10');
+    g.globalAlpha = 1;
+  }
+  // Corps
+  g.shadowColor = '#ff8c1a'; g.shadowBlur = 10;
+  ell(0, 0, 32, ry, '#ff8c1a');
+  g.shadowBlur = 0;
+  ell(0, 0, 26, ry * 0.35, 'rgba(120, 50, 0, 0.35)');   // ligne du dos
+  // Rayures
+  g.fillStyle = '#120802';
+  for (let i = -3; i <= 3; i++) {
+    const x = i * 8;
+    for (const sgn of [1, -1]) {
+      g.beginPath(); g.moveTo(x - 2, sgn * ry * 0.98);
+      g.quadraticCurveTo(x + 1, sgn * ry * 0.55, x + 3, sgn * ry * 0.2);
+      g.quadraticCurveTo(x + 3, sgn * ry * 0.6, x + 2, sgn * ry * 0.98);
+      g.fill();
+    }
+  }
+  // Tête
+  g.save(); g.translate(30, 0); g.rotate(tete);
+  ell(-1, 9, 4.5, 4.5, '#ff8c1a'); ell(-1, -9, 4.5, 4.5, '#ff8c1a');
+  ell(-1, 9, 2, 2, '#120802'); ell(-1, -9, 2, 2, '#120802');
+  ell(6, 0, 11, 10.5, '#ff9a2e');
+  ell(14, 0, 5.5, 6.5, '#fff1dc');
+  ell(19, 0, 2, 2.5, '#2a1208');
+  g.strokeStyle = '#120802'; g.lineWidth = 1.8;
+  g.beginPath(); g.moveTo(0, -3); g.lineTo(5, -2); g.moveTo(0, 3); g.lineTo(5, 2); g.moveTo(-1, 0); g.lineTo(4, 0); g.stroke();
+  ell(9, 4.5, 1.6, 1.6, '#ffe96b'); ell(9, -4.5, 1.6, 1.6, '#ffe96b');
+  g.restore();
+  g.restore();
+}
+
+// Ganesh : petite silhouette bienveillante, couleurs douces et dorées, auréole lumineuse.
+// Il bénit de la main levée (abhaya mudra) et tient un modak (douceur).
+function dessinerGanesh(g, pos, t) {
+  g.save(); g.translate(pos.x, pos.y);
+  const pulse = 0.9 + 0.1 * Math.sin(t / 700);
+  const au = g.createRadialGradient(0, -16, 3, 0, -16, 40 * pulse);
+  au.addColorStop(0, 'rgba(255, 228, 150, 0.7)'); au.addColorStop(0.5, 'rgba(255, 205, 100, 0.25)'); au.addColorStop(1, 'rgba(255, 205, 100, 0)');
+  g.fillStyle = au; g.beginPath(); g.arc(0, -16, 40 * pulse, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(0, 0, 0, 0.3)'; g.beginPath(); g.ellipse(0, 15, 14, 4, 0, 0, Math.PI * 2); g.fill();
+  const bob = pos.marche ? Math.sin(t / 220) * 1.2 : 0;   // démarche paisible
+  g.translate(0, bob);
+  g.scale(pos.dir * 1.25, 1.25);
+  const ell = (x, y, rx, ry, coul) => { g.fillStyle = coul; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
+  // Auréole derrière la tête
+  g.strokeStyle = 'rgba(255, 215, 110, 0.9)'; g.lineWidth = 1.6;
+  g.beginPath(); g.arc(0, -21, 14, 0, Math.PI * 2); g.stroke();
+  // Pieds et dhoti safran doux
+  const pas = pos.marche ? Math.sin(t / 220) * 1.5 : 0;
+  ell(-4 - pas, 12, 3.5, 2, '#e9b98a'); ell(4 + pas, 12, 3.5, 2, '#e9b98a');
+  g.fillStyle = '#f0b03c';
+  g.beginPath(); g.moveTo(-9, 2); g.lineTo(9, 2); g.lineTo(7, 11); g.lineTo(-7, 11); g.closePath(); g.fill();
+  // Ventre et écharpe
+  ell(0, -1, 10.5, 9.5, '#f6c98a');
+  g.strokeStyle = '#e8875a'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-8, -8); g.quadraticCurveTo(0, -2, 8, -8); g.stroke();
+  // Main levée qui bénit, et modak dans l'autre main
+  g.strokeStyle = '#f6c98a'; g.lineWidth = 3.2; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(8, -6); g.lineTo(12, -12); g.stroke();
+  ell(12.5, -14, 2.6, 3, '#f6c98a');
+  g.beginPath(); g.moveTo(-8, -5); g.lineTo(-11, 0); g.stroke();
+  ell(-11.5, 1.5, 3, 3, '#fff2c4');
+  // Tête d'éléphant : grandes oreilles, couronne dorée, trompe, une défense
+  ell(-8.5, -20, 6.5, 8, '#efb878'); ell(8.5, -20, 6.5, 8, '#efb878');
+  ell(-8.5, -20, 4, 5.5, '#f3b2a0'); ell(8.5, -20, 4, 5.5, '#f3b2a0');
+  ell(0, -20, 8, 8.5, '#f6c98a');
+  g.fillStyle = '#ffcf4d';
+  g.beginPath(); g.moveTo(-6, -26); g.lineTo(6, -26); g.lineTo(3, -33); g.lineTo(0, -37); g.lineTo(-3, -33); g.closePath(); g.fill();
+  ell(0, -31, 1.4, 1.4, '#e0443e');
+  ell(0, -24.5, 0.9, 1.6, '#e0443e');             // tilak
+  ell(-3, -21, 1, 1.2, '#4a2a18'); ell(3, -21, 1, 1.2, '#4a2a18');
+  g.strokeStyle = '#f0bd80'; g.lineWidth = 3.4;
+  g.beginPath(); g.moveTo(0, -17); g.quadraticCurveTo(1, -10, 4, -9); g.quadraticCurveTo(7, -9, 6, -12); g.stroke();
+  g.strokeStyle = '#fffaf0'; g.lineWidth = 1.6;
+  g.beginPath(); g.moveTo(-3, -15.5); g.lineTo(-4.5, -12.5); g.stroke();
+  g.restore();
 }
 
 /* =====================================================================
@@ -744,7 +1141,7 @@ function recevoir(m) {
         attendreSynchroPuisLancer();
       } else {
         if (m.c) utiliserCircuit(m.c);
-        $('salon-circuit').textContent = 'Circuit : ' + Circuit.nom;
+        $('salon-circuit').textContent = nomCompletCircuit();
         majSalon('Connecté à ' + jeu.nomAdv + ' ! Départ imminent');
       }
       break;
@@ -833,7 +1230,7 @@ function creerPartie() {
   const peer = new Peer(PREFIXE_PEER + Reseau.code, optionsPeer());
   Reseau.peer = peer;
   afficherSalon(true);
-  $('salon-circuit').textContent = 'Circuit : ' + Circuit.nom;
+  $('salon-circuit').textContent = nomCompletCircuit();
   peer.on('open', () => {
     $('salon-code').textContent = Reseau.code;
     $('salon-lien').value = lienPartie(Reseau.code);
@@ -1146,28 +1543,43 @@ function dessinerVue(v, H, now) {
   ctx.scale(zoom, zoom);
   ctx.translate(-m.cam.x, -m.cam.y);
 
-  // Quadrillage de fond (seulement la zone visible)
-  const demiL = v.w / 2 / zoom, demiH = H / 2 / zoom, pasG = 120;
-  const x0 = Math.floor((m.cam.x - demiL) / pasG) * pasG, x1 = m.cam.x + demiL;
-  const y0 = Math.floor((m.cam.y - demiH) / pasG) * pasG, y1 = m.cam.y + demiH;
-  ctx.beginPath();
-  for (let x = x0; x <= x1; x += pasG) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
-  for (let y = y0; y <= y1; y += pasG) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
-  ctx.strokeStyle = 'rgba(70, 90, 170, 0.13)'; ctx.lineWidth = 1.5 / zoom; ctx.stroke();
+  const demiL = v.w / 2 / zoom, demiH = H / 2 / zoom;
+  if (Circuit.decor) {
+    // Circuit « tigre » : on recopie seulement la partie visible du fond déjà dessiné
+    const f = Circuit.fond || construireFond(Circuit);
+    ctx.fillStyle = COULEUR_SOL_JUNGLE;
+    ctx.fillRect(m.cam.x - demiL, m.cam.y - demiH, demiL * 2, demiH * 2);
+    const vx0 = Math.max(f.x0, m.cam.x - demiL), vy0 = Math.max(f.y0, m.cam.y - demiH);
+    const vx1 = Math.min(f.x0 + f.w, m.cam.x + demiL), vy1 = Math.min(f.y0 + f.h, m.cam.y + demiH);
+    if (vx1 > vx0 && vy1 > vy0) {
+      ctx.drawImage(f.canvas, (vx0 - f.x0) * f.S, (vy0 - f.y0) * f.S, (vx1 - vx0) * f.S, (vy1 - vy0) * f.S,
+                    vx0, vy0, vx1 - vx0, vy1 - vy0);
+    }
+  } else {
+    // Quadrillage de fond (seulement la zone visible)
+    const pasG = 120;
+    const x0 = Math.floor((m.cam.x - demiL) / pasG) * pasG, x1 = m.cam.x + demiL;
+    const y0 = Math.floor((m.cam.y - demiH) / pasG) * pasG, y1 = m.cam.y + demiH;
+    ctx.beginPath();
+    for (let x = x0; x <= x1; x += pasG) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+    for (let y = y0; y <= y1; y += pasG) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+    ctx.strokeStyle = 'rgba(70, 90, 170, 0.13)'; ctx.lineWidth = 1.5 / zoom; ctx.stroke();
 
-  // Piste : halo, bord lumineux (couleur propre au circuit), surface, pointillés centraux
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const piste = Circuit.chemin, Lp = Circuit.largeur;
-  ctx.strokeStyle = `rgba(${Circuit.halo}, 0.08)`; ctx.lineWidth = Lp + 44; ctx.stroke(piste);
-  ctx.strokeStyle = `rgba(${Circuit.halo}, 0.22)`; ctx.lineWidth = Lp + 16; ctx.stroke(piste);
-  ctx.strokeStyle = Circuit.couleurBord;            ctx.lineWidth = Lp + 5;  ctx.stroke(piste);
-  ctx.strokeStyle = '#0a0d1c';                      ctx.lineWidth = Lp;      ctx.stroke(piste);
-  ctx.setLineDash([30, 40]);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'; ctx.lineWidth = 3; ctx.stroke(piste);
-  ctx.setLineDash([]);
+    // Piste : halo, bord lumineux (couleur propre au circuit), surface, pointillés centraux
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const piste = Circuit.chemin, Lp = Circuit.largeur;
+    ctx.strokeStyle = `rgba(${Circuit.halo}, 0.08)`; ctx.lineWidth = Lp + 44; ctx.stroke(piste);
+    ctx.strokeStyle = `rgba(${Circuit.halo}, 0.22)`; ctx.lineWidth = Lp + 16; ctx.stroke(piste);
+    ctx.strokeStyle = Circuit.couleurBord;            ctx.lineWidth = Lp + 5;  ctx.stroke(piste);
+    ctx.strokeStyle = '#0a0d1c';                      ctx.lineWidth = Lp;      ctx.stroke(piste);
+    ctx.setLineDash([30, 40]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'; ctx.lineWidth = 3; ctx.stroke(piste);
+    ctx.setLineDash([]);
+  }
 
   dessinerLigneDepart();
   dessinerBoites(now);
+  if (Circuit.decor) dessinerHabitants(now);
 
   // Traînées (décoratives), projectiles, éclats, puis ma moto, puis l'adversaire TOUJOURS au premier plan
   const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
@@ -1178,6 +1590,25 @@ function dessinerVue(v, H, now) {
   if (jeu.adv) dessinerMoto(jeu.adv, couleurSlot(jeu.adv.slot), v.estMoi ? jeu.nomAdv : null, now);
   dessinerBoum(now);
   ctx.restore();
+}
+
+// Tigres et Ganesh (animés, dessinés à chaque image ; animations calées sur l'horloge de course)
+function dessinerHabitants(now) {
+  const tc = now - jeu.departA, d = Circuit.decor;
+  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+  for (const t of d.tigres) {
+    let cible = null, dmin = 900;
+    for (const m of motos) { const dd = Math.hypot(m.x - t.x, m.y - t.y); if (dd < dmin) { dmin = dd; cible = m; } }
+    const tete = cible ? borne(angleDiff(Math.atan2(cible.y - t.y, cible.x - t.x), t.a + 0), -1.1, 1.1) : 0;
+    t.teteAff += (tete - t.teteAff) * 0.06;
+    let couche = 0;
+    if (t.dormeur) {      // se couche 5 s, se relève en 1 s, reste debout 5 s, se recouche en 1 s
+      const cyc = ((tc / 1000 + t.phase) % 12 + 12) % 12;
+      couche = cyc < 5 ? 1 : cyc < 6 ? 6 - cyc : cyc < 11 ? 0 : cyc - 11;
+    }
+    dessinerTigre(ctx, t, t.teteAff, couche, Math.sin(tc / 380 + t.phase) * (1 - 0.6 * couche));
+  }
+  dessinerGanesh(ctx, positionGanesh(Circuit, tc), tc);
 }
 
 function dessinerLigneDepart() {
@@ -1262,7 +1693,7 @@ function dessinerBoum(now) {
   for (const f of jeu.flashs) {
     const age = (now - f.t) / 1000;
     ctx.globalAlpha = Math.max(0, 1 - age / 0.9);
-    ctx.font = '900 34px "Segoe UI", system-ui, sans-serif';
+    ctx.font = '900 34px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fff'; ctx.shadowColor = f.couleur; ctx.shadowBlur = 18;
     ctx.fillText('BOUM !', f.x, f.y - 40 - age * 60);
@@ -1288,7 +1719,7 @@ function dessinerMoto(m, couleur, etiquette, now) {
   ctx.save();
   ctx.translate(m.x, m.y);
   if (etiquette) {
-    ctx.font = 'bold 15px "Segoe UI", system-ui, sans-serif';
+    ctx.font = 'bold 15px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif';
     ctx.textAlign = 'center'; ctx.fillStyle = couleur;
     ctx.fillText(etiquette, 0, -26);
   }
@@ -1319,6 +1750,9 @@ function dessinerMoto(m, couleur, etiquette, now) {
   ctx.moveTo(19, 0); ctx.lineTo(7, -6.5); ctx.lineTo(-13, -6.5); ctx.lineTo(-16, 0); ctx.lineTo(-13, 6.5); ctx.lineTo(7, 6.5);
   ctx.closePath(); ctx.fill();
   ctx.shadowBlur = 0;
+  if (Circuit.decor) {   // contour clair : la moto reste bien visible sur la piste tigrée orange
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'; ctx.lineWidth = 1.8; ctx.stroke();
+  }
   ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
   ctx.fillRect(-9, -2.5, 15, 5);
   ctx.fillStyle = '#fff';
@@ -1338,8 +1772,17 @@ function dessinerHUD(v, H, now) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.textBaseline = 'alphabetic';
 
+  if (Circuit.decor) {   // voile sombre derrière le HUD pour qu'il reste lisible sur la jungle
+    const haut = ctx.createLinearGradient(0, 0, 0, 90 * u);
+    haut.addColorStop(0, 'rgba(0, 0, 0, 0.6)'); haut.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = haut; ctx.fillRect(x0, 0, w, 90 * u);
+    const bas = ctx.createLinearGradient(0, H - 150 * u, 0, H);
+    bas.addColorStop(0, 'rgba(0, 0, 0, 0)'); bas.addColorStop(1, 'rgba(0, 0, 0, 0.6)');
+    ctx.fillStyle = bas; ctx.fillRect(x0, H - 150 * u, w, 150 * u);
+  }
+
   // Nom + rôle
-  ctx.font = `600 ${15 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `600 ${15 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.textAlign = 'left';
   ctx.fillStyle = coul;
   ctx.beginPath(); ctx.arc(x0 + 24 * u, 28 * u, 6 * u, 0, Math.PI * 2); ctx.fill();
@@ -1355,7 +1798,7 @@ function dessinerHUD(v, H, now) {
   const prog = borne(m.progres / Circuit.L, 0, 1);
   ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = coul; ctx.fillRect(bx, by, bw * prog, bh);
-  ctx.font = `${12 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `${12 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.fillStyle = '#aab3d8';
   ctx.fillText('Tour : ' + Math.round(prog * 100) + ' %  ·  ' + Circuit.nom, bx, by + 24 * u);
 
@@ -1376,6 +1819,12 @@ function dessinerHUD(v, H, now) {
       ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(px, py, 1.8 * u, 0, Math.PI * 2); ctx.fill();
     }
+    if (Circuit.decor) {    // Ganesh : petit point doré
+      const gp = positionGanesh(Circuit, tc), [px, py] = pos(gp.x, gp.y);
+      ctx.fillStyle = '#ffd36b'; ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 6 * u;
+      ctx.beginPath(); ctx.arc(px, py, 2.6 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
     const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
     for (const mo of motos) {
       const [px, py] = pos(mo.x, mo.y), cm = couleurSlot(mo.slot);
@@ -1394,11 +1843,11 @@ function dessinerHUD(v, H, now) {
     if (i < m.munitions) { ctx.fillStyle = coul; ctx.shadowColor = coul; ctx.shadowBlur = 8 * u; ctx.fill(); ctx.shadowBlur = 0; }
     else { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5 * u; ctx.stroke(); }
   }
-  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.textAlign = 'left';
   if (v.estMoi && now < jeu.videJusqua) {
     ctx.fillStyle = Math.floor(now / 120) % 2 ? '#ff5050' : '#ffb0b0';
-    ctx.font = `800 ${14 * u}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `800 ${14 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
     ctx.fillText('VIDE !', ix + MUNITIONS_MAX * 18 * u + 6 * u, iy + 14 * u);
   } else {
     ctx.fillStyle = '#aab3d8';
@@ -1414,7 +1863,7 @@ function dessinerHUD(v, H, now) {
   ctx.fillText(String(kmh), x0 + 22 * u, H - 52 * u);
   ctx.shadowBlur = 0;
   const lgV = ctx.measureText(String(kmh)).width;
-  ctx.font = `${14 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `${14 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.fillStyle = '#aab3d8';
   ctx.fillText(m.ralenti ? 'km/h  touché !' : 'km/h', x0 + 28 * u + lgV, H - 52 * u);
 
@@ -1425,7 +1874,7 @@ function dessinerHUD(v, H, now) {
   if (m.boostActif) { ctx.shadowColor = coul; ctx.shadowBlur = 14 * u; }
   ctx.fillRect(gx, gy, gw * m.jauge, gh);
   ctx.shadowBlur = 0;
-  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.fillStyle = '#aab3d8';
   ctx.fillText('BOOST', gx + gw + 8 * u, gy + 10 * u);
 
@@ -1433,12 +1882,12 @@ function dessinerHUD(v, H, now) {
   const temps = v.estMoi ? jeu.monTemps : jeu.tempsAdv;
   if (temps !== null && jeu.phase === 'course') {
     ctx.textAlign = 'center';
-    ctx.font = `800 ${30 * u}px "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `800 ${30 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
     ctx.fillStyle = '#fff'; ctx.shadowColor = coul; ctx.shadowBlur = 16 * u;
     ctx.fillText('ARRIVÉE  ' + formaterTemps(temps), x0 + w / 2, H * 0.3);
     ctx.shadowBlur = 0;
     if (v.estMoi && jeu.mode === 'duo' && jeu.tempsAdv === null) {
-      ctx.font = `${15 * u}px "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `${15 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
       ctx.fillStyle = '#aab3d8';
       ctx.fillText('En attente de ' + jeu.nomAdv + '…', x0 + w / 2, H * 0.3 + 30 * u);
     }
@@ -1462,7 +1911,7 @@ function dessinerCompteARebours(now, W, H) {
   } else if (jeu.phase === 'course' && now - jeu.departA < 900) { texte = 'PARTEZ !'; taille = 90; }
   if (!texte) return;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `900 ${taille * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.font = `900 ${taille * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.fillStyle = '#fff'; ctx.shadowColor = Circuit.couleurBord; ctx.shadowBlur = 30 * u;
   ctx.fillText(texte, W / 2, H * 0.42);
   ctx.shadowBlur = 0; ctx.textBaseline = 'alphabetic';
@@ -1514,7 +1963,10 @@ function construireSelecteurCircuits() {
     const r = window.devicePixelRatio || 1;
     cv.width = 160 * r; cv.height = 90 * r;
     dessinerTrace(cv.getContext('2d'), c, 160, 90, 8, r, false);
-    btn.append(cv, document.createTextNode(def.nom));
+    const nom = document.createElement('span');
+    nom.className = 'nom'; nom.textContent = def.nom;
+    btn.append(cv, nom);
+    if (def.sousTitre) { const st = document.createElement('small'); st.textContent = def.sousTitre; btn.append(st); }
     btn.onclick = () => {
       circuitChoisi = def.id;
       try { localStorage.setItem('motos-lumiere-circuit', def.id); } catch (e) {}
@@ -1545,6 +1997,8 @@ function afficherSalon(estHote) {
   $('salon-code').textContent = '····';
   $('salon-lien').value = '';
 }
+
+const nomCompletCircuit = () => 'Circuit : ' + Circuit.nom + (Circuit.sousTitre ? ' (' + Circuit.sousTitre + ')' : '');
 
 function majSalon(texte) { $('salon-statut').textContent = texte; }
 
@@ -1580,9 +2034,10 @@ function majResultats() {
     table.append(tr);
   }
   const titre = $('res-titre'), info = $('res-info'), btn = $('btn-rejouer');
+  $('res-circuit').textContent = nomCompletCircuit();
   if (jeu.mode === 'solo') {
     titre.textContent = 'Tour terminé !';
-    info.textContent = 'Circuit : ' + Circuit.nom;
+    info.textContent = '';
     btn.disabled = false; btn.textContent = 'Rejouer (même circuit)';
     return;
   }
@@ -1662,6 +2117,8 @@ addEventListener('resize', redimensionner);
   try { const c = localStorage.getItem('motos-lumiere-circuit'); if (CIRCUITS_PRETS[c]) circuitChoisi = c; } catch (e) {}
   if (params.get('pseudo')) $('champ-pseudo').value = params.get('pseudo');
   if (CIRCUITS_PRETS[params.get('circuit')]) circuitChoisi = params.get('circuit');
+  // Charge la police devanagari pour le canvas (nom du circuit dans le HUD)
+  if (document.fonts && document.fonts.load) document.fonts.load('600 16px "Noto Sans Devanagari"', 'मेरी छोटी शेरनी').catch(() => {});
   if (params.has('lag')) { $('chk-latence').checked = true; }
   construireSelecteurCircuits();
   const code = (params.get('partie') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);

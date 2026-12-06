@@ -23,6 +23,7 @@ Un seul fichier `index.html`, rien à installer, aucun compte nécessaire. Les d
 |---|---|
 | **Néon City** | lignes droites, chicane et épingle, bords violets |
 | **Cœur** | tracé en forme de cœur : épingle serrée dans le creux du haut, grand virage arrondi en bas, bords rose néon |
+| **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste, et Ganesh qui se promène tranquillement dans la jungle (point doré sur la mini-carte). Le décor est identique sur les deux écrans. |
 
 Pour ajouter un circuit : ajoute une entrée dans la liste `CIRCUITS` en haut de `index.html`
 (nom, points du tracé, largeur, ligne de départ, emplacements des boîtes de munitions).
