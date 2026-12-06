@@ -71,6 +71,24 @@
   .circuit-carte .nom { display: block; font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif; line-height: 1.35; }
   .circuit-carte small { display: block; font-size: 10.5px; font-weight: 400; color: var(--gris); margin-top: 1px; }
 
+  /* Nombre de tours, véhicules, réglages test */
+  .compteur { display: flex; align-items: center; gap: 10px; }
+  .compteur button { width: 38px; height: 34px; margin: 0; padding: 0; font-size: 20px; line-height: 1; }
+  .compteur .valeur { min-width: 74px; text-align: center; font-size: 17px; font-weight: 700; }
+  .vehicules { display: flex; gap: 8px; }
+  .vehicule-carte { flex: 1; min-width: 0; margin: 0; padding: 6px 4px 7px; background: #070a18; color: var(--texte);
+    border: 1px solid #2b3360; box-shadow: none; font-size: 13px; font-weight: 700; }
+  .vehicule-carte canvas { display: block; margin: 0 auto 2px; }
+  .vehicule-carte small { display: block; font-size: 10.5px; font-weight: 400; color: var(--gris); }
+  .vehicule-carte.choisi { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.3); }
+  input[type=range] { width: 100%; accent-color: var(--cyan); }
+  .salon-details { text-align: center; color: var(--gris); font-size: 13px; margin: 6px 0 0; line-height: 1.6; }
+  #res-vehicule-bloc label { margin-top: 4px; }
+  th { font-size: 11px; font-weight: 600; color: var(--gris); text-align: right; padding: 0 6px 2px; }
+  th:first-child { text-align: left; }
+  td.petit { font-size: 13px; color: #c9d1f2; }
+  .type-vehicule { font-size: 11px; color: var(--gris); margin-left: 6px; }
+
   .code-geant { font-size: 54px; font-weight: 800; letter-spacing: 14px; text-align: center; margin: 8px 0;
     color: #fff; text-shadow: 0 0 14px var(--cyan); font-family: ui-monospace, Menlo, monospace; }
   .lien { font-size: 13px; text-align: center; letter-spacing: 0; text-transform: none; font-weight: 400; }
@@ -112,6 +130,16 @@
     <label>Circuit <span class="aide">(en multijoueur, c'est le créateur de la partie qui choisit)</span></label>
     <div id="choix-circuit" class="circuits"></div>
 
+    <label>Nombre de tours <span class="aide">(choisi par le créateur de la partie)</span></label>
+    <div class="compteur">
+      <button type="button" id="btn-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
+      <span class="valeur" id="val-tours">1 tour</span>
+      <button type="button" id="btn-tours-plus" class="secondaire" aria-label="Un tour de plus">+</button>
+    </div>
+
+    <label>Ton véhicule <span class="aide">(chacun choisit le sien)</span></label>
+    <div id="choix-vehicule" class="vehicules"></div>
+
     <button id="btn-creer">Créer une partie</button>
 
     <p class="ou">— ou rejoindre avec un code —</p>
@@ -132,9 +160,18 @@
         <li><kbd>Espace</kbd> boost (jauge qui se recharge)</li>
         <li><kbd>D</kbd> tirer (munitions dans les boîtes jaunes, 2 par boîte, 4 maximum)</li>
         <li><kbd>Échap</kbd> quitter la partie</li>
-        <li>Course en 1 tour : le meilleur temps gagne. Un tir réussi divise la vitesse de l'adversaire par deux pendant 1,5 s.</li>
+        <li>Course de 1 à 9 tours : le meilleur temps total gagne. Un tir réussi divise la vitesse de l'adversaire par deux pendant 1,5 s.</li>
+        <li>Véhicules : <b>Léger</b> (petit, nerveux, très maniable, mais se fait bousculer), <b>Moyen</b> (équilibré),
+          <b>Lourd</b> (grand, lent à démarrer, un peu plus rapide, pousse fort, mais plus facile à toucher)</li>
       </ul>
       <label class="case"><input id="chk-latence" type="checkbox"> Debug : simuler 300 ms de latence réseau</label>
+    </details>
+
+    <details id="reglages-test">
+      <summary>Réglages test</summary>
+      <label for="curseur-taille">Taille des motos : <b id="val-taille">100 %</b>
+        <span class="aide">(tous les véhicules ; en multijoueur, la valeur du créateur s'applique aux deux)</span></label>
+      <input id="curseur-taille" type="range" min="80" max="150" step="5" value="100">
     </details>
   </div>
 </div>
@@ -150,6 +187,7 @@
       <button id="btn-copier">Copier le lien</button>
     </div>
     <p class="circuit-info" id="salon-circuit"></p>
+    <p class="salon-details" id="salon-details"></p>
     <p class="attente" id="salon-statut">Connexion au serveur</p>
     <div id="salon-message" class="message cache"></div>
     <button id="btn-annuler" class="secondaire">Annuler</button>
@@ -163,6 +201,10 @@
     <p id="res-circuit" class="sous-titre" style="margin:-8px 0 8px"></p>
     <table id="res-table"></table>
     <p id="res-info"></p>
+    <div id="res-vehicule-bloc">
+      <label>Véhicule pour la prochaine course</label>
+      <div id="res-vehicule" class="vehicules"></div>
+    </div>
     <button id="btn-rejouer">Rejouer</button>
     <button id="btn-menu-res" class="secondaire">Retour au menu (changer de circuit)</button>
   </div>
@@ -206,17 +248,41 @@ const SEUIL_REACTIVATION_BOOST = 0.15;// jauge minimale pour relancer un boost
 const RAMPE_BOOST              = 1.8; // montée/descente progressive de l'effet (par seconde)
 
 // --- Collisions (la largeur de piste est propre à chaque circuit, voir CIRCUITS) ---
-const RAYON_MOTO             = 14;    // rayon de collision d'une moto
+const RAYON_MOTO             = 14;    // rayon de la moto d'origine : référence du dessin (voir VEHICULES)
 const FROTTEMENT_MUR         = 1.5;   // perte de vitesse au contact (proportion de v par seconde)
 const FROTTEMENT_MUR_IMPACT  = 5.0;   // perte supplémentaire si on tape le mur de face
-const MASSE_MOTO             = 1.0;   // masse identique pour les deux motos
-const POUSSEE_BASE           = 90;    // poussée minimale lors d'un choc (px/s)
-const FORCE_POUSSEE          = 1.3;   // poussée × différence de vitesse
+const POUSSEE_BASE           = 90;    // poussée minimale lors d'un choc (px/s), × poids de celui qui pousse
+const FORCE_POUSSEE          = 1.3;   // poussée × différence de quantité de mouvement (poids × vitesse)
+const IMPULSION_MAX          = 1200;  // poussée maximale reçue lors d'un choc (px/s)
+const EFFET_POIDS            = 1.0;   // accentue l'écart de poids (exposant du rapport des poids)
 const PERTE_VITESSE_CHOC     = 0.10;  // chaque moto perd 10 % de sa vitesse au choc
 const AMORTI_POUSSEE         = 3.5;   // vitesse d'amortissement de la poussée (par seconde)
 const DELAI_ENTRE_CHOCS      = 0.25;  // s, évite d'empiler les chocs
 const DISTANCE_GRILLE        = 90;    // distance entre la grille de départ et la ligne
 const ECART_GRILLE           = 34;    // écart latéral des deux motos sur la grille
+
+// --- Véhicules (chaque joueur choisit le sien) ---
+//  rayon        : taille, utilisée pour le dessin ET les collisions (murs, autre moto, projectiles), en px
+//  poids        : masse dans les chocs entre motos (quantité de mouvement = poids × vitesse)
+//  acceleration : px/s² sous ↑
+//  croisiere    : vitesse de pointe sans boost (px/s) ; le boost ajoute +100 % de cette vitesse
+//  rotation     : vitesse de rotation (rad/s), c'est la maniabilité
+const TAILLE_MOYEN = 1.10;             // le Moyen = la moto d'origine agrandie de 10 %
+const VEHICULES = {
+  leger: { nom: 'Léger', rayon: RAYON_MOTO * TAILLE_MOYEN * 0.85, poids: 0.6, acceleration: 330, croisiere: 340, rotation: 3.15,
+           description: 'agile, nerveux' },
+  moyen: { nom: 'Moyen', rayon: RAYON_MOTO * TAILLE_MOYEN,        poids: 1.0, acceleration: 240, croisiere: 360, rotation: 2.7,
+           description: 'équilibré' },
+  lourd: { nom: 'Lourd', rayon: RAYON_MOTO * TAILLE_MOYEN * 1.25, poids: 2.2, acceleration: 170, croisiere: 380, rotation: 2.3,
+           description: 'massif, rapide' },
+};
+const VEHICULE_DEFAUT = 'moyen';
+// Réglage test « Taille des motos » (en %), appliqué à tous les véhicules par-dessus leur taille
+const TAILLE_GLOBALE_MIN = 80, TAILLE_GLOBALE_MAX = 150, TAILLE_GLOBALE_PAS = 5;
+
+// --- Tours ---
+const TOURS_MIN = 1, TOURS_MAX = 9;
+const DUREE_ANNONCE_TOUR_MS = 1800;   // durée du message « Tour 3/5 » / « Dernier tour ! »
 
 // --- Munitions et tir ---
 const MUNITIONS_PAR_BOITE     = 2;     // une boîte donne 2 munitions…
@@ -236,6 +302,8 @@ const MARGE_DECOR        = 420;        // largeur de la zone décorée autour de
 const NB_ARBRES_MAX      = 170;
 const NB_HERBES          = 1400;
 const VITESSE_GANESH     = 22;         // px/s, démarche paisible
+const GANESH_DEPART_AVANCE = 70;       // avant chaque course, Ganesh attend 70 px après la ligne…
+const GANESH_DEPART_ECART  = 95;       // …à 95 px du bord de la piste (sur le bas-côté)
 const COULEUR_SOL_JUNGLE = '#0a1a0c';
 
 // --- Simulation et rendu ---
@@ -531,14 +599,18 @@ function construireDecor(c, graine) {
     for (let k = 1; k <= 10; k++) if (!autorise(ax + (bx - ax) * k / 10, ay + (by - ay) * k / 10)) return false;
     return true;
   };
-  const p0 = pointSur(c, 0.04 * c.L);
-  let gx = p0.x + Math.sin(p0.a) * (demi + 150), gy = p0.y - Math.cos(p0.a) * (demi + 150);
+  // Point de départ : sur le bas-côté, juste après la ligne, tourné vers les motos sur la grille.
+  // Il y bénit le départ, puis sa promenade commence de là au « GO ».
+  const p0 = pointSur(c, GANESH_DEPART_AVANCE), latD = demi + GANESH_DEPART_ECART;
+  let gx = p0.x + Math.sin(p0.a) * latD, gy = p0.y - Math.cos(p0.a) * latD;
+  if (!autorise(gx, gy)) { gx = p0.x - Math.sin(p0.a) * latD; gy = p0.y + Math.cos(p0.a) * latD; } // autre côté
   for (let k = 0; k < 300 && !autorise(gx, gy); k++) {
     const p = pointSur(c, rnd() * c.L), lat = (rnd() < 0.5 ? -1 : 1) * (demi + 150);
     gx = p.x + Math.sin(p.a) * lat; gy = p.y - Math.cos(p.a) * lat;
   }
+  const depart = { x: gx, y: gy, dir: Math.cos(p0.a + Math.PI) >= 0 ? 1 : -1 };  // face aux motos
   const etapes = [];
-  let t = 0, dir = 1;
+  let t = 0, dir = depart.dir;
   for (let i = 0; i < 160; i++) {
     for (let k = 0; k < 25; k++) {
       const ang = rnd() * Math.PI * 2, d = 60 + rnd() * 160;
@@ -554,12 +626,15 @@ function construireDecor(c, graine) {
     etapes.push({ t0: t, t1: t + pause, x0: gx, y0: gy, x1: gx, y1: gy, dir, marche: false });
     t += pause;
   }
-  c.decor = { zone, tigres, arbres, herbes, ganesh: { etapes, total: t } };
+  c.decor = { zone, tigres, arbres, herbes, ganesh: { depart, etapes, total: t } };
 }
 
-// Position de Ganesh à un instant de la course (ms) : même résultat sur les deux écrans
+// Position de Ganesh à un instant de la course (ms) : même résultat sur les deux écrans.
+// Avant le départ (tc < 0 : salon, compte à rebours), il se tient près de la ligne et bénit les motos.
 function positionGanesh(c, tc) {
-  const g = c.decor.ganesh, t = ((tc % g.total) + g.total) % g.total;
+  const g = c.decor.ganesh;
+  if (tc < 0) return { x: g.depart.x, y: g.depart.y, dir: g.depart.dir, marche: false, benit: true };
+  const t = tc % g.total;
   let lo = 0, hi = g.etapes.length - 1;
   while (lo < hi) { const mid = (lo + hi) >> 1; if (g.etapes[mid].t1 <= t) lo = mid + 1; else hi = mid; }
   const e = g.etapes[lo], f = (t - e.t0) / (e.t1 - e.t0);
@@ -771,11 +846,12 @@ function dessinerTigre(g, t, tete, couche, queue) {
 
 // Ganesh : petite silhouette bienveillante, couleurs douces et dorées, auréole lumineuse.
 // Il bénit de la main levée (abhaya mudra) et tient un modak (douceur).
-function dessinerGanesh(g, pos, t) {
+// eclat (0 à 1) : l'auréole brille plus fort pendant le compte à rebours (bénédiction du départ)
+function dessinerGanesh(g, pos, t, eclat = 0) {
   g.save(); g.translate(pos.x, pos.y);
-  const pulse = 0.9 + 0.1 * Math.sin(t / 700);
+  const pulse = (0.9 + 0.1 * Math.sin(t / (eclat ? 300 : 700))) * (1 + 0.45 * eclat);
   const au = g.createRadialGradient(0, -16, 3, 0, -16, 40 * pulse);
-  au.addColorStop(0, 'rgba(255, 228, 150, 0.7)'); au.addColorStop(0.5, 'rgba(255, 205, 100, 0.25)'); au.addColorStop(1, 'rgba(255, 205, 100, 0)');
+  au.addColorStop(0, `rgba(255, 228, 150, ${0.7 + 0.25 * eclat})`); au.addColorStop(0.5, `rgba(255, 205, 100, ${0.25 + 0.2 * eclat})`); au.addColorStop(1, 'rgba(255, 205, 100, 0)');
   g.fillStyle = au; g.beginPath(); g.arc(0, -16, 40 * pulse, 0, Math.PI * 2); g.fill();
   g.fillStyle = 'rgba(0, 0, 0, 0.3)'; g.beginPath(); g.ellipse(0, 15, 14, 4, 0, 0, Math.PI * 2); g.fill();
   const bob = pos.marche ? Math.sin(t / 220) * 1.2 : 0;   // démarche paisible
@@ -783,8 +859,10 @@ function dessinerGanesh(g, pos, t) {
   g.scale(pos.dir * 1.25, 1.25);
   const ell = (x, y, rx, ry, coul) => { g.fillStyle = coul; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); };
   // Auréole derrière la tête
-  g.strokeStyle = 'rgba(255, 215, 110, 0.9)'; g.lineWidth = 1.6;
+  g.strokeStyle = eclat ? 'rgba(255, 240, 170, 1)' : 'rgba(255, 215, 110, 0.9)'; g.lineWidth = 1.6 + eclat;
+  if (eclat) { g.shadowColor = '#ffe08a'; g.shadowBlur = 10 * eclat; }
   g.beginPath(); g.arc(0, -21, 14, 0, Math.PI * 2); g.stroke();
+  g.shadowBlur = 0;
   // Pieds et dhoti safran doux
   const pas = pos.marche ? Math.sin(t / 220) * 1.5 : 0;
   ell(-4 - pas, 12, 3.5, 2, '#e9b98a'); ell(4 + pas, 12, 3.5, 2, '#e9b98a');
@@ -824,13 +902,25 @@ const borne = (v, a, b) => v < a ? a : v > b ? b : v;
 const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 const AUCUNE_COMMANDE = { gauche: false, droite: false, haut: false, bas: false, boost: false };
 
-function nouvelleMoto(slot) {
+function nouvelleMoto(slot, type) {
   const m = { slot, x: 0, y: 0, a: 0, v: 0, w: 0, jauge: 1, fb: 0, boostActif: false,
     kx: 0, ky: 0, progres: 0, sPrec: 0, arrivee: false, contactMur: 0, cooldownChoc: 0,
     dernierChoc: -1e9, traine: [], tTraine: 0, cam: null,
-    munitions: 0, dernierTir: -1e9, ralentiJusqua: 0, immuniteJusqua: 0, ralenti: false, immun: false };
+    munitions: 0, dernierTir: -1e9, ralentiJusqua: 0, immuniteJusqua: 0, ralenti: false, immun: false,
+    toursFaits: 0, debutTour: 0, meilleurTour: null, annonce: null };
+  appliquerVehicule(m, type);
   placerSurGrille(m);
   return m;
+}
+
+// Caractéristiques du véhicule choisi (la taille globale « Réglages test » s'applique par-dessus)
+function appliquerVehicule(m, type) {
+  if (!VEHICULES[type]) type = VEHICULE_DEFAUT;
+  const v = VEHICULES[type];
+  m.type = type;
+  m.rayon = v.rayon * jeu.echelle;            // collisions : murs, autre moto, projectiles, boîtes
+  m.echelleDessin = m.rayon / RAYON_MOTO;      // le dessin suit exactement la même taille
+  m.poids = v.poids; m.acceleration = v.acceleration; m.croisiere = v.croisiere; m.rotation = v.rotation;
 }
 
 function placerSurGrille(m) {
@@ -842,6 +932,7 @@ function placerSurGrille(m) {
   m.kx = 0; m.ky = 0; m.arrivee = false; m.contactMur = 0; m.cooldownChoc = 0;
   m.traine = []; m.cam = null;
   m.munitions = 0; m.dernierTir = -1e9; m.ralentiJusqua = 0; m.immuniteJusqua = 0; m.ralenti = false; m.immun = false;
+  m.toursFaits = 0; m.debutTour = 0; m.meilleurTour = null; m.annonce = null;
   const pr = projeter(m.x, m.y);
   m.sPrec = pr.s;
   m.progres = pr.s > Circuit.L / 2 ? pr.s - Circuit.L : pr.s; // légèrement négatif : derrière la ligne
@@ -853,9 +944,9 @@ function avancerMoto(m, cmd, dt, maintenant) {
   m.immun = !m.ralenti && maintenant < m.immuniteJusqua;
 
   // Rotation douce et continue (un peu réduite à très basse vitesse)
-  const facteurRot = ROTATION_MIN_FACTEUR + (1 - ROTATION_MIN_FACTEUR) * Math.min(1, m.v / VITESSE_CROISIERE);
+  const facteurRot = ROTATION_MIN_FACTEUR + (1 - ROTATION_MIN_FACTEUR) * Math.min(1, m.v / m.croisiere);
   const sens = (cmd.droite ? 1 : 0) - (cmd.gauche ? 1 : 0);
-  m.w = sens * VITESSE_ROTATION * facteurRot;
+  m.w = sens * m.rotation * facteurRot;
   m.a += m.w * dt;
 
   // Boost : jauge qui se vide / se recharge, effet qui monte et descend progressivement
@@ -866,9 +957,10 @@ function avancerMoto(m, cmd, dt, maintenant) {
 
   // Vitesse : on tend vers une vitesse cible (divisée par deux si on a été touché)
   const gaz = cmd.haut || m.boostActif;
-  const cible = (gaz ? VITESSE_CROISIERE * (1 + BONUS_BOOST * m.fb) : 0) * (m.ralenti ? FACTEUR_RALENTI : 1);
+  const cible = (gaz ? m.croisiere * (1 + BONUS_BOOST * m.fb) : 0) * (m.ralenti ? FACTEUR_RALENTI : 1);
+  const accBoost = ACCELERATION_BOOST * m.acceleration / ACCELERATION;   // boost proportionnel au véhicule
   if (cmd.bas) m.v = Math.max(0, m.v - FREINAGE * dt);
-  else if (m.v < cible) m.v = Math.min(cible, m.v + (ACCELERATION + ACCELERATION_BOOST * m.fb) * dt);
+  else if (m.v < cible) m.v = Math.min(cible, m.v + (m.acceleration + accBoost * m.fb) * dt);
   else if (m.v > cible) m.v = Math.max(cible, m.v - (gaz ? DECELERATION_FIN_BOOST : DECELERATION_ROUE_LIBRE) * dt);
 
   // Déplacement (vitesse propre + poussée reçue lors d'un choc)
@@ -881,7 +973,7 @@ function avancerMoto(m, cmd, dt, maintenant) {
 
   // Murs : on ne traverse pas, on glisse, et on perd de la vitesse proportionnellement à v
   const pr = projeter(m.x, m.y);
-  const limite = Circuit.largeur / 2 - RAYON_MOTO;
+  const limite = Circuit.largeur / 2 - m.rayon;
   if (pr.dist > limite) {
     const nx = (m.x - pr.px) / pr.dist, ny = (m.y - pr.py) / pr.dist;
     m.x = pr.px + nx * limite; m.y = pr.py + ny * limite;
@@ -911,19 +1003,25 @@ function ajouterTraine(m, dt, maintenant) {
 }
 
 // Choc entre motos : appliqué UNIQUEMENT à ma moto (l'adversaire fait de même chez lui).
-// Celui qui va le plus vite pousse davantage l'autre ; les deux perdent un peu de vitesse.
+// La poussée dépend de la quantité de mouvement (poids × vitesse) de chacun : un Lourd lancé
+// éjecte un Léger, un Léger fait à peine bouger un Lourd. Deux Moyens : comme avant.
 function chocMotos(moi, adv) {
-  const dx = moi.x - adv.x, dy = moi.y - adv.y, d = Math.hypot(dx, dy), dMin = 2 * RAYON_MOTO;
+  const dx = moi.x - adv.x, dy = moi.y - adv.y, d = Math.hypot(dx, dy), dMin = moi.rayon + adv.rayon;
   if (d >= dMin) return;
   let nx, ny;
   if (d < 1e-3) { nx = -Math.sin(moi.a); ny = Math.cos(moi.a); } else { nx = dx / d; ny = dy / d; }
-  const recouvrement = dMin - d;           // on se sépare de la moitié (l'autre fait l'autre moitié)
-  moi.x += nx * recouvrement * 0.5; moi.y += ny * recouvrement * 0.5;
+  // On se sépare de sa part du recouvrement (l'autre fait le reste chez lui) : le plus léger recule
+  // beaucoup plus (parts selon le carré des poids : un Léger ne peut pas « pousser au bulldozer » un Lourd)
+  const part = adv.poids * adv.poids / (moi.poids * moi.poids + adv.poids * adv.poids);
+  const recouvrement = dMin - d;
+  moi.x += nx * recouvrement * part; moi.y += ny * recouvrement * part;
   if (moi.cooldownChoc > 0) return;
-  const ecart = Math.max(0, adv.v - moi.v); // l'élan de l'autre en plus du mien
-  const impulsion = (POUSSEE_BASE + FORCE_POUSSEE * ecart) * (MASSE_MOTO / MASSE_MOTO);
+  const ecart = Math.max(0, adv.poids * adv.v - moi.poids * moi.v); // l'élan de l'autre en plus du mien
+  const rapport = Math.pow(adv.poids / moi.poids, EFFET_POIDS);      // > 1 si l'autre est plus lourd
+  // Poussée de contact + élan (quantité de mouvement) transmis ; un plus léger que moi me pousse encore moins
+  const impulsion = Math.min(IMPULSION_MAX, POUSSEE_BASE * rapport + FORCE_POUSSEE * ecart / moi.poids * Math.min(1, rapport));
   moi.kx += nx * impulsion; moi.ky += ny * impulsion;
-  moi.v *= 1 - PERTE_VITESSE_CHOC;
+  moi.v *= 1 - Math.min(0.5, PERTE_VITESSE_CHOC * adv.poids / moi.poids);
   moi.cooldownChoc = DELAI_ENTRE_CHOCS;
   moi.dernierChoc = performance.now();
   jeu.nbChocs++;
@@ -936,7 +1034,7 @@ function ramasserBoites(tc) {
   const m = jeu.moi;
   jeu.boites.forEach((b, i) => {
     if (m.munitions >= MUNITIONS_MAX || !boiteVisible(b, tc)) return; // réserve pleine : on laisse la boîte
-    if (Math.hypot(m.x - b.x, m.y - b.y) > RAYON_PRISE_BOITE) return;
+    if (Math.hypot(m.x - b.x, m.y - b.y) > RAYON_PRISE_BOITE - RAYON_MOTO + m.rayon) return;
     m.munitions += Math.min(MUNITIONS_PAR_BOITE, MUNITIONS_MAX - m.munitions);
     b.prise = tc;
     jeu.nbBoites++;
@@ -953,7 +1051,7 @@ function tirer(now, tc) {
   m.munitions--;
   m.dernierTir = now;
   const p = { id: jeu.slotMoi * 1e6 + (++jeu.compteurTirs), proprio: jeu.slotMoi,
-    x: m.x + Math.cos(m.a) * 22, y: m.y + Math.sin(m.a) * 22, a: m.a, v: VITESSE_PROJECTILE, ne: tc, mort: false };
+    x: m.x + Math.cos(m.a) * 22 * m.echelleDessin, y: m.y + Math.sin(m.a) * 22 * m.echelleDessin, a: m.a, v: VITESSE_PROJECTILE, ne: tc, mort: false };
   jeu.projectiles.push(p);
   jeu.nbTirs++;
   if (jeu.mode === 'duo') envoyerFiable({ t: 'tir', r: jeu.idCourse, id: p.id,
@@ -974,7 +1072,7 @@ function verifierImpact(p, now) {
   const moi = jeu.moi;
   if (!p.mort && jeu.mode === 'duo' && p.proprio !== jeu.slotMoi && !moi.arrivee
       && now >= moi.ralentiJusqua && now >= moi.immuniteJusqua
-      && Math.hypot(p.x - moi.x, p.y - moi.y) < RAYON_MOTO + RAYON_PROJECTILE) {
+      && Math.hypot(p.x - moi.x, p.y - moi.y) < moi.rayon + RAYON_PROJECTILE) {
     etreTouche(p, now);
   }
 }
@@ -1092,7 +1190,7 @@ function brancherConnexion(c) {
     demarrerMinuteurReseau();
     if (!Reseau.estHote) {
       majSalon('Connecté ! Préparation de la course');
-      envoyerFiable({ t: 'hello', nom: jeu.nomMoi });
+      envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi });
     } else {
       majSalon('Adversaire trouvé ! Préparation de la course');
     }
@@ -1134,28 +1232,39 @@ function recevoir(m) {
       break;
     case 'hello':
       jeu.nomAdv = String(m.nom || 'Adversaire').trim().slice(0, 14) || 'Adversaire';
+      jeu.vehAdv = VEHICULES[m.v] ? m.v : VEHICULE_DEFAUT;
       if (Reseau.estHote) {
-        // L'hôte répond avec son pseudo ET le circuit choisi, puis lance la synchro
-        envoyerFiable({ t: 'hello', nom: jeu.nomMoi, c: jeu.circuitId });
+        // L'hôte répond avec son pseudo, son véhicule ET les réglages de la course, puis lance la synchro
+        envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle });
         majSalon(jeu.nomAdv + ' a rejoint la partie ! Synchronisation');
         attendreSynchroPuisLancer();
       } else {
         if (m.c) utiliserCircuit(m.c);
-        $('salon-circuit').textContent = nomCompletCircuit();
+        appliquerReglagesHote(m);
         majSalon('Connecté à ' + jeu.nomAdv + ' ! Départ imminent');
       }
+      majDetailsSalon();
       break;
     case 'depart':
       if (!Reseau.estHote) {
+        appliquerReglagesHote(m);
+        if (Array.isArray(m.vh)) jeu.vehicules = m.vh.map((v) => VEHICULES[v] ? v : VEHICULE_DEFAUT);
         if (jeu.mode === 'salon') { utiliserCircuit(m.c); preparerDuo(); }
         lancerCourseLocale(m.at - Reseau.decalage, m.r);
       }
       break;
     case 'arrivee':
-      if (m.r === jeu.idCourse) { jeu.tempsAdv = m.temps; verifierFinCourse(); }
+      if (m.r === jeu.idCourse) {
+        jeu.tempsAdv = m.temps;
+        jeu.meilleurTourAdv = m.mt >= 0 ? m.mt : null;
+        verifierFinCourse();
+      }
       break;
     case 'rejouer':
-      if (m.r === jeu.idCourse) { jeu.rejouerAdv = true; majResultats(); verifierRejouer(); }
+      if (m.r === jeu.idCourse) {
+        if (VEHICULES[m.v]) jeu.vehAdv = m.v;   // il a peut-être changé de véhicule
+        jeu.rejouerAdv = true; majResultats(); verifierRejouer();
+      }
       break;
     case 'boite': {                             // l'adversaire a pris une boîte
       if (m.r !== jeu.idCourse || !jeu.boites[m.i]) return;
@@ -1202,7 +1311,8 @@ function envoyerEtat(now) {
   envoyer({ t: 'e', q: ++Reseau.seq, ts: now, r: jeu.idCourse,
     x: r1(m.x), y: r1(m.y), a: r3(m.a), v: r1(m.v), w: r3(m.w), kx: r1(m.kx), ky: r1(m.ky),
     j: r3(m.jauge), fb: r3(m.fb), b: m.boostActif ? 1 : 0, p: r1(m.progres), f: m.arrivee ? 1 : 0,
-    mu: m.munitions, ra: m.ralenti ? 1 : 0, im: m.immun ? 1 : 0 });
+    mu: m.munitions, ra: m.ralenti ? 1 : 0, im: m.immun ? 1 : 0,
+    tf: m.toursFaits, dt: Math.round(m.debutTour), mt: m.meilleurTour === null ? -1 : Math.round(m.meilleurTour) });
 }
 
 // Hôte : on attend quelques mesures de ping (décalage d'horloge fiable) avant le départ.
@@ -1220,7 +1330,8 @@ function lancerCourseHote() {
   if (jeu.mode === 'salon') preparerDuo();
   const r = jeu.idCourse + 1;
   const at = performance.now() + COMPTE_A_REBOURS_MS;  // instant absolu du départ (horloge de l'hôte)
-  envoyerFiable({ t: 'depart', at, r, c: jeu.circuitId });
+  jeu.vehicules = [jeu.vehMoi, jeu.vehAdv];             // l'hôte a toujours le slot 0
+  envoyerFiable({ t: 'depart', at, r, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle, vh: jeu.vehicules });
   lancerCourseLocale(at, r);
 }
 
@@ -1230,7 +1341,7 @@ function creerPartie() {
   const peer = new Peer(PREFIXE_PEER + Reseau.code, optionsPeer());
   Reseau.peer = peer;
   afficherSalon(true);
-  $('salon-circuit').textContent = nomCompletCircuit();
+  majDetailsSalon();
   peer.on('open', () => {
     $('salon-code').textContent = Reseau.code;
     $('salon-lien').value = lienPartie(Reseau.code);
@@ -1257,6 +1368,7 @@ function rejoindrePartie(code) {
   Reseau.peer = peer;
   afficherSalon(false);
   $('salon-circuit').textContent = 'Circuit : choisi par le créateur de la partie';
+  $('salon-details').textContent = '';
   majSalon('Connexion à la partie ' + code);
   peer.on('open', () => {
     const c = peer.connect(PREFIXE_PEER + code, { reliable: false, serialization: 'json' });
@@ -1327,7 +1439,18 @@ const jeu = {
   boites: [], projectiles: [], particules: [], flashs: [],
   demandeTir: false, videJusqua: 0, compteurTirs: 0,
   nbChocs: 0, nbBoites: 0, nbTirs: 0, nbTouchesRecues: 0, nbTouchesInfligees: 0,
+  nbTours: 1,            // nombre de tours de la course (choisi par le créateur)
+  echelle: 1,            // taille globale des motos (réglage test du créateur)
+  vehMoi: VEHICULE_DEFAUT, vehAdv: VEHICULE_DEFAUT,
+  vehicules: [VEHICULE_DEFAUT, VEHICULE_DEFAUT],   // véhicule de chaque slot pour la course en cours
+  meilleurTourAdv: null,
 };
+
+// Invité : réglages de la course décidés par le créateur (tours, taille globale)
+function appliquerReglagesHote(m) {
+  if (m.n !== undefined) jeu.nbTours = borne(Math.round(m.n) || 1, TOURS_MIN, TOURS_MAX);
+  if (m.ech !== undefined) jeu.echelle = borne(+m.ech || 1, TAILLE_GLOBALE_MIN / 100, TAILLE_GLOBALE_MAX / 100);
+}
 
 // Couleur d'un joueur : cyan / orange, ou vert néon pour le pseudo « Appu »
 // (si les deux s'appellent Appu, le deuxième garde sa couleur normale).
@@ -1343,8 +1466,8 @@ function preparerDuo() {
   if (jeu.mode === 'duo') return;
   jeu.mode = 'duo';
   jeu.slotMoi = Reseau.estHote ? 0 : 1;
-  jeu.moi = nouvelleMoto(jeu.slotMoi);
-  jeu.adv = nouvelleMoto(1 - jeu.slotMoi);
+  jeu.moi = nouvelleMoto(jeu.slotMoi, jeu.vehMoi);
+  jeu.adv = nouvelleMoto(1 - jeu.slotMoi, jeu.vehAdv);
   jeu.phase = 'attente';
   cacherEcrans();
   montrer('btn-quitter');
@@ -1355,7 +1478,7 @@ function lancerSolo() {
   jeu.mode = 'solo';
   jeu.slotMoi = 0;
   jeu.adv = null; jeu.etatAdv = null;
-  jeu.moi = nouvelleMoto(0);
+  jeu.moi = nouvelleMoto(0, jeu.vehMoi);
   cacherEcrans();
   montrer('btn-quitter');
   lancerCourseLocale(performance.now() + COMPTE_A_REBOURS_MS, jeu.idCourse + 1);
@@ -1367,8 +1490,12 @@ function lancerCourseLocale(departA, idCourse) {
   jeu.idCourse = idCourse;
   jeu.departA = departA;
   jeu.phase = 'compte';
-  jeu.monTemps = null; jeu.tempsAdv = null;
+  jeu.monTemps = null; jeu.tempsAdv = null; jeu.meilleurTourAdv = null;
   jeu.rejouerMoi = false; jeu.rejouerAdv = false;
+  // Véhicules de la course (en solo : mon choix ; en duo : ceux annoncés dans le message de départ)
+  if (jeu.mode === 'solo') jeu.vehicules = [jeu.vehMoi, jeu.vehMoi];
+  appliquerVehicule(jeu.moi, jeu.vehicules[jeu.moi.slot]);
+  if (jeu.adv) appliquerVehicule(jeu.adv, jeu.vehicules[jeu.adv.slot]);
   jeu.etatAdv = null;
   jeu.boites = Circuit.boites.map((b) => ({ x: b.x, y: b.y, prise: null }));
   jeu.projectiles = []; jeu.particules = []; jeu.flashs = [];
@@ -1396,13 +1523,30 @@ function pasSimulation(dt, now) {
   majProjectiles(dt, now, tc);
   majParticules(dt);
 
-  // Arrivée : temps mesuré depuis le départ synchronisé
-  if (enCourse && jeu.moi.progres >= Circuit.L) {
-    jeu.moi.arrivee = true;
-    jeu.monTemps = now - jeu.departA;
-    if (jeu.mode === 'duo') envoyerFiable({ t: 'arrivee', temps: jeu.monTemps, r: jeu.idCourse });
+  // Tours : un tour n'est validé que lorsque la progression CONTINUE le long du tracé dépasse
+  // (tours faits + 1) × longueur du tour. Faire des allers-retours sur la ligne ne compte donc pas
+  // (reculer fait baisser la progression) et couper est impossible (murs + sauts anormaux ignorés).
+  const m = jeu.moi;
+  while (enCourse && m.toursFaits < jeu.nbTours && m.progres >= (m.toursFaits + 1) * Circuit.L) {
+    const duree = tc - m.debutTour;
+    if (m.meilleurTour === null || duree < m.meilleurTour) m.meilleurTour = duree;
+    m.debutTour = tc;
+    m.toursFaits++;
+    if (m.toursFaits < jeu.nbTours) annoncerTour(m, now);
+  }
+  // Arrivée après le dernier tour : temps total mesuré depuis le départ synchronisé
+  if (enCourse && m.toursFaits >= jeu.nbTours) {
+    m.arrivee = true;
+    jeu.monTemps = tc;
+    if (jeu.mode === 'duo') envoyerFiable({ t: 'arrivee', temps: jeu.monTemps, mt: Math.round(m.meilleurTour), r: jeu.idCourse });
     verifierFinCourse();
   }
+}
+
+// Petit message quand on passe la ligne : « Tour 3/5 » ou « Dernier tour ! »
+function annoncerTour(m, now) {
+  const prochain = m.toursFaits + 1;
+  m.annonce = { texte: prochain === jeu.nbTours ? 'Dernier tour !' : 'Tour ' + prochain + '/' + jeu.nbTours, t: now };
 }
 
 // Affichage de l'adversaire : extrapolation (dead reckoning) puis lissage.
@@ -1421,11 +1565,13 @@ function majAdversaire(dt, now) {
     py = e.y + Math.sin(e.a) * e.v * age;
   }
   px += e.kx * age; py += e.ky * age;
-  const pr = projeter(px, py), limite = Circuit.largeur / 2 - RAYON_MOTO;
+  const pr = projeter(px, py), limite = Circuit.largeur / 2 - adv.rayon;
   if (pr.dist > limite) { px = pr.px + (px - pr.px) / pr.dist * limite; py = pr.py + (py - pr.py) / pr.dist * limite; }
 
   adv.v = e.v; adv.w = e.w; adv.jauge = e.j; adv.fb = e.fb; adv.boostActif = !!e.b; adv.progres = e.p; adv.arrivee = !!e.f;
   adv.munitions = e.mu || 0; adv.ralenti = !!e.ra; adv.immun = !!e.im;
+  if ((e.tf || 0) > adv.toursFaits && e.tf < jeu.nbTours) { adv.toursFaits = e.tf; annoncerTour(adv, now); }
+  adv.toursFaits = e.tf || 0; adv.debutTour = e.dt || 0; adv.meilleurTour = e.mt >= 0 ? e.mt : null;
   const ex = px - adv.x, ey = py - adv.y;
   if (ex * ex + ey * ey > SEUIL_TELEPORTATION * SEUIL_TELEPORTATION) {
     adv.x = px; adv.y = py; adv.a = pa; adv.traine = [];
@@ -1608,8 +1754,11 @@ function dessinerHabitants(now) {
     }
     dessinerTigre(ctx, t, t.teteAff, couche, Math.sin(tc / 380 + t.phase) * (1 - 0.6 * couche));
   }
-  dessinerGanesh(ctx, positionGanesh(Circuit, tc), tc);
+  dessinerGanesh(ctx, positionGanesh(Circuit, tempsGanesh(now)), now, jeu.phase === 'compte' ? 1 : 0);
 }
+
+// Horloge de Ganesh : négative tant que la course n'a pas commencé (il attend sur la ligne)
+const tempsGanesh = (now) => jeu.phase === 'course' ? now - jeu.departA : -1;
 
 function dessinerLigneDepart() {
   const p = pointA(0), c = 10, Lp = Circuit.largeur;
@@ -1715,21 +1864,47 @@ function dessinerTraine(m, now) {
   ctx.globalAlpha = 1;
 }
 
+// Carrosserie vue de dessus, propre à chaque véhicule (dessinée à l'échelle de la moto d'origine,
+// rayon 14 : l'appelant agrandit ensuite selon la taille du véhicule).
+//  Léger : fin et effilé · Moyen : la moto d'origine · Lourd : large et massif
+const FORMES = {
+  leger: [[22, 0], [8, -4.2], [-12, -5], [-16, -2], [-16, 2], [-12, 5], [8, 4.2]],
+  moyen: [[19, 0], [7, -6.5], [-13, -6.5], [-16, 0], [-13, 6.5], [7, 6.5]],
+  lourd: [[17, -4], [17, 4], [11, 9.5], [-12, 9.5], [-16, 6], [-16, -6], [-12, -9.5], [11, -9.5]],
+};
+function tracerCarrosserie(g, type) {
+  const f = FORMES[type] || FORMES.moyen;
+  g.beginPath();
+  f.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.closePath();
+}
+function dessinerDetailsCarrosserie(g, type) {
+  g.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  if (type === 'leger') g.fillRect(-8, -1.6, 15, 3.2);
+  else if (type === 'lourd') { g.fillRect(-10, -4.5, 17, 9); g.fillRect(-14, -8, 6, 3); g.fillRect(-14, 5, 6, 3); }
+  else g.fillRect(-9, -2.5, 15, 5);
+  g.fillStyle = '#fff';
+  if (type === 'lourd') { g.beginPath(); g.arc(15, -5, 1.8, 0, Math.PI * 2); g.arc(15, 5, 1.8, 0, Math.PI * 2); g.fill(); }
+  else { g.beginPath(); g.arc(type === 'leger' ? 17 : 15, 0, 2, 0, Math.PI * 2); g.fill(); }
+}
+
 function dessinerMoto(m, couleur, etiquette, now) {
+  const k = m.echelleDessin || 1;
   ctx.save();
   ctx.translate(m.x, m.y);
   if (etiquette) {
     ctx.font = 'bold 15px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif';
     ctx.textAlign = 'center'; ctx.fillStyle = couleur;
-    ctx.fillText(etiquette, 0, -26);
+    ctx.fillText(etiquette, 0, -12 - m.rayon);
   }
   // Immunité : la moto clignote. Ralentie : fumée et étincelles.
   if (m.immun && Math.floor(now / 110) % 2) ctx.globalAlpha = 0.25;
   if (m.ralenti) {
     ctx.fillStyle = 'rgba(255, 80, 80, 0.9)';
-    for (let i = 0; i < 5; i++) ctx.fillRect((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 26, 3, 3);
+    for (let i = 0; i < 5; i++) ctx.fillRect((Math.random() - 0.5) * 34 * k, (Math.random() - 0.5) * 26 * k, 3, 3);
   }
   ctx.rotate(m.a);
+  ctx.scale(k, k);
   // Flamme de boost
   if (m.fb > 0.02) {
     const lg = 14 + 34 * m.fb * (0.85 + 0.15 * Math.sin(now / 30));
@@ -1743,21 +1918,21 @@ function dessinerMoto(m, couleur, etiquette, now) {
     ctx.fillStyle = '#fff';
     for (let i = 0; i < 4; i++) ctx.fillRect((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 24, 2, 2);
   }
-  // Carrosserie
+  // Carrosserie (forme propre au véhicule, couleur du joueur)
   ctx.shadowColor = couleur; ctx.shadowBlur = 16;
   ctx.fillStyle = couleur;
-  ctx.beginPath();
-  ctx.moveTo(19, 0); ctx.lineTo(7, -6.5); ctx.lineTo(-13, -6.5); ctx.lineTo(-16, 0); ctx.lineTo(-13, 6.5); ctx.lineTo(7, 6.5);
-  ctx.closePath(); ctx.fill();
+  tracerCarrosserie(ctx, m.type);
+  ctx.fill();
   ctx.shadowBlur = 0;
   if (Circuit.decor) {   // contour clair : la moto reste bien visible sur la piste tigrée orange
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)'; ctx.lineWidth = 1.8 / k; ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-  ctx.fillRect(-9, -2.5, 15, 5);
-  ctx.fillStyle = '#fff';
-  ctx.beginPath(); ctx.arc(15, 0, 2, 0, Math.PI * 2); ctx.fill();
+  dessinerDetailsCarrosserie(ctx, m.type);
   ctx.restore();
+  if (jeu.debugCollisions) {   // option de test : cercle de collision réel
+    ctx.strokeStyle = '#ff0'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(m.x, m.y, m.rayon, 0, Math.PI * 2); ctx.stroke();
+  }
 }
 
 function formaterTemps(ms) {
@@ -1793,14 +1968,21 @@ function dessinerHUD(v, H, now) {
   const ech = miniCarte ? borne((w / u - 60) / (miniCarte.W * 2.2), 0.45, 1) : 1;
   const largMini = miniCarte ? miniCarte.W * ech : 0, hautMini = miniCarte ? miniCarte.H * ech : 0;
 
-  // Progression du tour
+  // Tour en cours (« Tour 2/5 ») et progression dans ce tour
+  const n = jeu.nbTours, fini = m.arrivee || m.toursFaits >= n;
+  const tourAff = Math.min(m.toursFaits + 1, n);
   const bx = x0 + 20 * u, by = 50 * u, bw = Math.max(60 * u, w - (largMini + 60) * u), bh = 8 * u;
-  const prog = borne(m.progres / Circuit.L, 0, 1);
+  const prog = fini ? 1 : borne((m.progres - m.toursFaits * Circuit.L) / Circuit.L, 0, 1);
   ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = coul; ctx.fillRect(bx, by, bw * prog, bh);
+  ctx.font = `800 ${17 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+  ctx.fillStyle = '#fff';
+  const texteTour = 'Tour ' + tourAff + '/' + n;
+  ctx.fillText(texteTour, bx, by + 27 * u);
+  const lgTour = ctx.measureText(texteTour).width;
   ctx.font = `${12 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.fillStyle = '#aab3d8';
-  ctx.fillText('Tour : ' + Math.round(prog * 100) + ' %  ·  ' + Circuit.nom, bx, by + 24 * u);
+  ctx.fillText('  ·  ' + Math.round(prog * 100) + ' %  ·  ' + Circuit.nom, bx + lgTour, by + 27 * u);
 
   // Mini-carte avec boîtes, projectiles et les deux motos
   if (miniCarte) {
@@ -1820,7 +2002,7 @@ function dessinerHUD(v, H, now) {
       ctx.beginPath(); ctx.arc(px, py, 1.8 * u, 0, Math.PI * 2); ctx.fill();
     }
     if (Circuit.decor) {    // Ganesh : petit point doré
-      const gp = positionGanesh(Circuit, tc), [px, py] = pos(gp.x, gp.y);
+      const gp = positionGanesh(Circuit, tempsGanesh(now)), [px, py] = pos(gp.x, gp.y);
       ctx.fillStyle = '#ffd36b'; ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 6 * u;
       ctx.beginPath(); ctx.arc(px, py, 2.6 * u, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
@@ -1891,12 +2073,31 @@ function dessinerHUD(v, H, now) {
       ctx.fillStyle = '#aab3d8';
       ctx.fillText('En attente de ' + jeu.nomAdv + '…', x0 + w / 2, H * 0.3 + 30 * u);
     }
-  } else if (jeu.phase === 'course' && jeu.monTemps === null) {
-    // Chrono en cours
+  } else if (jeu.phase === 'course' && temps === null) {
+    // Chronos : temps total, tour en cours, meilleur tour
+    const tc = now - jeu.departA, xd = x0 + w - 18 * u, yd = (hautMini + 40) * u;
     ctx.textAlign = 'right';
     ctx.font = `600 ${16 * u}px ui-monospace, Menlo, Consolas, monospace`;
     ctx.fillStyle = '#dfe6ff';
-    if (v.estMoi) ctx.fillText(formaterTemps(now - jeu.departA), x0 + w - 18 * u, (hautMini + 40) * u);
+    ctx.fillText(formaterTemps(tc), xd, yd);
+    if (n > 1) {
+      ctx.font = `${13 * u}px ui-monospace, Menlo, Consolas, monospace`;
+      ctx.fillStyle = '#aab3d8';
+      ctx.fillText('tour ' + formaterTemps(tc - m.debutTour), xd, yd + 20 * u);
+      ctx.fillText('meilleur ' + formaterTemps(m.meilleurTour), xd, yd + 38 * u);
+    }
+  }
+
+  // Annonce au passage de la ligne (« Tour 3/5 », « Dernier tour ! »)
+  if (m.annonce && !fini && now - m.annonce.t < DUREE_ANNONCE_TOUR_MS) {
+    const age = (now - m.annonce.t) / DUREE_ANNONCE_TOUR_MS;
+    const dernier = m.annonce.texte.startsWith('Dernier');
+    ctx.globalAlpha = age < 0.75 ? 1 : (1 - age) / 0.25;
+    ctx.textAlign = 'center';
+    ctx.font = `900 ${(dernier ? 40 : 34) * (1 + 0.15 * Math.max(0, 1 - age * 6)) * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+    ctx.fillStyle = dernier ? '#ffe14d' : '#fff'; ctx.shadowColor = coul; ctx.shadowBlur = 18 * u;
+    ctx.fillText(m.annonce.texte, x0 + w / 2, H * 0.27);
+    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
   }
 }
 
@@ -1938,6 +2139,8 @@ function cacherEcrans() { ['ecran-menu', 'ecran-salon', 'ecran-resultats', 'ecra
 
 const params = new URLSearchParams(location.search);
 let circuitChoisi = CIRCUITS[0].id;   // choix du menu (utilisé en solo et quand on crée une partie)
+let toursChoisis = 1;                  // idem pour le nombre de tours
+let tailleChoisie = 100;               // réglage test « Taille des motos » (%)
 
 function lienPartie(code) { return location.origin + location.pathname + '?partie=' + code; }
 
@@ -1945,6 +2148,9 @@ function lirePseudo() {
   const p = $('champ-pseudo').value.trim().slice(0, 14) || 'Pilote';
   try { localStorage.setItem('motos-lumiere-pseudo', p); } catch (e) {}
   jeu.nomMoi = p;
+  // Réglages de la course : ceux du menu (en multijoueur, l'invité recevra ceux du créateur)
+  jeu.nbTours = toursChoisis;
+  jeu.echelle = tailleChoisie / 100;
   Reseau.latenceDebug = $('chk-latence').checked ? LATENCE_DEBUG_MS : 0;
   return p;
 }
@@ -1976,6 +2182,49 @@ function construireSelecteurCircuits() {
   }
 }
 
+const texteTours = (n) => n + (n > 1 ? ' tours' : ' tour');
+
+// Nombre de tours (− / +)
+function majTours() {
+  $('val-tours').textContent = texteTours(toursChoisis);
+  $('btn-tours-moins').disabled = toursChoisis <= TOURS_MIN;
+  $('btn-tours-plus').disabled = toursChoisis >= TOURS_MAX;
+  try { localStorage.setItem('motos-lumiere-tours', String(toursChoisis)); } catch (e) {}
+}
+
+// Sélecteurs de véhicule (menu et écran de fin), avec un petit dessin de chaque carrosserie
+function construireSelecteursVehicules() {
+  for (const idZone of ['choix-vehicule', 'res-vehicule']) {
+    const zone = $(idZone);
+    zone.innerHTML = '';
+    for (const type of Object.keys(VEHICULES)) {
+      const def = VEHICULES[type];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vehicule-carte' + (type === jeu.vehMoi ? ' choisi' : '');
+      btn.dataset.type = type;
+      const r = window.devicePixelRatio || 1, cv = document.createElement('canvas');
+      cv.width = 64 * r; cv.height = 40 * r; cv.style.width = '64px'; cv.style.height = '40px';
+      const g = cv.getContext('2d'), k = def.rayon / RAYON_MOTO * 0.95;
+      g.scale(r, r); g.translate(31, 20); g.scale(k, k);
+      g.shadowColor = '#00f0ff'; g.shadowBlur = 8; g.fillStyle = '#00f0ff';
+      tracerCarrosserie(g, type); g.fill(); g.shadowBlur = 0;
+      dessinerDetailsCarrosserie(g, type);
+      const nom = document.createElement('span'); nom.textContent = def.nom;
+      const desc = document.createElement('small'); desc.textContent = def.description;
+      btn.append(cv, nom, desc);
+      btn.onclick = () => choisirVehicule(type);
+      zone.append(btn);
+    }
+  }
+}
+function choisirVehicule(type) {
+  if (!VEHICULES[type] || (jeu.mode === 'duo' && jeu.rejouerMoi)) return;
+  jeu.vehMoi = type;
+  try { localStorage.setItem('motos-lumiere-vehicule', type); } catch (e) {}
+  document.querySelectorAll('.vehicule-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.type === type));
+}
+
 function afficherMenu(message) {
   jeu.mode = 'menu';
   jeu.moi = null; jeu.adv = null; jeu.etatAdv = null;
@@ -1998,7 +2247,18 @@ function afficherSalon(estHote) {
   $('salon-lien').value = '';
 }
 
-const nomCompletCircuit = () => 'Circuit : ' + Circuit.nom + (Circuit.sousTitre ? ' (' + Circuit.sousTitre + ')' : '');
+const nomCompletCircuit = () => 'Circuit : ' + Circuit.nom + (Circuit.sousTitre ? ' (' + Circuit.sousTitre + ')' : '')
+  + ' — ' + texteTours(jeu.nbTours);
+
+// Salon : circuit, tours, véhicules et taille des motos (réglages du créateur)
+function majDetailsSalon() {
+  $('salon-circuit').textContent = nomCompletCircuit();
+  const vehMoi = VEHICULES[jeu.vehMoi].nom;
+  let txt = 'Véhicules : ' + jeu.nomMoi + ' (toi) — ' + vehMoi;
+  if (Reseau.conn) txt += ' · ' + jeu.nomAdv + ' — ' + VEHICULES[jeu.vehAdv].nom;
+  $('salon-details').textContent = txt + '\nTaille des motos : ' + Math.round(jeu.echelle * 100) + ' %';
+  $('salon-details').style.whiteSpace = 'pre-line';
+}
 
 function majSalon(texte) { $('salon-statut').textContent = texte; }
 
@@ -2017,26 +2277,37 @@ function majResultats() {
   if ($('ecran-resultats').classList.contains('cache')) return;
   const table = $('res-table');
   table.innerHTML = '';
-  const lignes = [{ nom: jeu.nomMoi + ' (toi)', temps: jeu.monTemps, slot: jeu.slotMoi }];
-  if (jeu.mode === 'duo') lignes.push({ nom: jeu.nomAdv, temps: jeu.tempsAdv, slot: 1 - jeu.slotMoi });
+  const lignes = [{ nom: jeu.nomMoi + ' (toi)', temps: jeu.monTemps, slot: jeu.slotMoi,
+    mt: jeu.moi.meilleurTour, type: jeu.moi.type }];
+  if (jeu.mode === 'duo') lignes.push({ nom: jeu.nomAdv, temps: jeu.tempsAdv, slot: 1 - jeu.slotMoi,
+    mt: jeu.meilleurTourAdv ?? jeu.adv.meilleurTour, type: jeu.adv.type });
   lignes.sort((a, b) => (a.temps ?? 1e12) - (b.temps ?? 1e12));
   const meilleur = lignes[0].temps;
+  const entete = document.createElement('tr');
+  for (const t of ['', 'Temps total', 'Meilleur tour', '']) { const th = document.createElement('th'); th.textContent = t; entete.append(th); }
+  table.append(entete);
   for (const l of lignes) {
     const tr = document.createElement('tr');
-    const tdN = document.createElement('td'), tdT = document.createElement('td'), tdE = document.createElement('td');
+    const tdN = document.createElement('td'), tdT = document.createElement('td'), tdM = document.createElement('td'), tdE = document.createElement('td');
     const pastille = document.createElement('span');
     const coul = couleurSlot(l.slot);
     pastille.className = 'pastille'; pastille.style.background = coul; pastille.style.boxShadow = '0 0 8px ' + coul;
-    tdN.append(pastille, document.createTextNode(l.nom));
+    const type = document.createElement('span'); type.className = 'type-vehicule'; type.textContent = VEHICULES[l.type].nom;
+    tdN.append(pastille, document.createTextNode(l.nom), type);
     tdT.className = 'temps'; tdT.textContent = formaterTemps(l.temps);
+    tdM.className = 'temps petit'; tdM.textContent = formaterTemps(l.mt);
     tdE.className = 'ecart'; tdE.textContent = l.temps !== meilleur ? '+' + ((l.temps - meilleur) / 1000).toFixed(2) + ' s' : '';
-    tr.append(tdN, tdT, tdE);
+    tr.append(tdN, tdT, tdM, tdE);
     table.append(tr);
   }
+  document.querySelectorAll('#res-vehicule .vehicule-carte').forEach((b) => {
+    b.disabled = jeu.mode === 'duo' && jeu.rejouerMoi;
+    b.classList.toggle('choisi', b.dataset.type === jeu.vehMoi);
+  });
   const titre = $('res-titre'), info = $('res-info'), btn = $('btn-rejouer');
   $('res-circuit').textContent = nomCompletCircuit();
   if (jeu.mode === 'solo') {
-    titre.textContent = 'Tour terminé !';
+    titre.textContent = jeu.nbTours > 1 ? 'Course terminée !' : 'Tour terminé !';
     info.textContent = '';
     btn.disabled = false; btn.textContent = 'Rejouer (même circuit)';
     return;
@@ -2053,7 +2324,7 @@ function majResultats() {
 // --- Clavier : flèches + espace + D, sans faire défiler la page ---
 const touches = { gauche: false, droite: false, haut: false, bas: false, boost: false };
 const CORRESPONDANCE = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Space: 'boost' };
-function enSaisie() { const el = document.activeElement; return el && el.tagName === 'INPUT' && el.type === 'text'; }
+function enSaisie() { const el = document.activeElement; return el && el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'range'); }
 const estToucheTir = (e) => (e.key && e.key.toLowerCase() === 'd'); // « d » ou « D », AZERTY comme QWERTY
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && (jeu.mode === 'solo' || jeu.mode === 'duo')) { retourMenu(); return; }
@@ -2102,11 +2373,18 @@ $('btn-rejouer').onclick = (e) => {
   if (jeu.mode === 'solo') { lancerCourseLocale(performance.now() + COMPTE_A_REBOURS_MS, jeu.idCourse + 1); return; }
   if (jeu.mode !== 'duo' || jeu.rejouerMoi) return;
   jeu.rejouerMoi = true;
-  envoyerFiable({ t: 'rejouer', r: jeu.idCourse });
+  envoyerFiable({ t: 'rejouer', r: jeu.idCourse, v: jeu.vehMoi });
   majResultats();
   verifierRejouer();
 };
 $('btn-menu-res').onclick = retourMenu;
+$('btn-tours-moins').onclick = () => { toursChoisis = Math.max(TOURS_MIN, toursChoisis - 1); majTours(); };
+$('btn-tours-plus').onclick = () => { toursChoisis = Math.min(TOURS_MAX, toursChoisis + 1); majTours(); };
+$('curseur-taille').addEventListener('input', (e) => {
+  tailleChoisie = parseInt(e.target.value, 10) || 100;
+  $('val-taille').textContent = tailleChoisie + ' %';
+  try { localStorage.setItem('motos-lumiere-taille', String(tailleChoisie)); } catch (e2) {}
+});
 $('btn-alerte-menu').onclick = () => afficherMenu();
 addEventListener('beforeunload', () => { try { if (Reseau.conn) Reseau.conn.send({ t: 'bye' }); } catch (e) {} });
 addEventListener('resize', redimensionner);
@@ -2121,6 +2399,23 @@ addEventListener('resize', redimensionner);
   if (document.fonts && document.fonts.load) document.fonts.load('600 16px "Noto Sans Devanagari"', 'मेरी छोटी शेरनी').catch(() => {});
   if (params.has('lag')) { $('chk-latence').checked = true; }
   construireSelecteurCircuits();
+  // Tours, véhicule et taille des motos : dernières valeurs choisies (ou ?tours=3&vehicule=lourd&taille=150)
+  try {
+    toursChoisis = borne(parseInt(localStorage.getItem('motos-lumiere-tours'), 10) || 1, TOURS_MIN, TOURS_MAX);
+    const v = localStorage.getItem('motos-lumiere-vehicule'); if (VEHICULES[v]) jeu.vehMoi = v;
+    const t = parseInt(localStorage.getItem('motos-lumiere-taille'), 10); if (t) tailleChoisie = t;
+  } catch (e) {}
+  if (params.get('tours')) toursChoisis = borne(parseInt(params.get('tours'), 10) || 1, TOURS_MIN, TOURS_MAX);
+  if (VEHICULES[params.get('vehicule')]) jeu.vehMoi = params.get('vehicule');
+  if (params.get('taille')) tailleChoisie = parseInt(params.get('taille'), 10) || 100;
+  tailleChoisie = borne(Math.round(tailleChoisie / TAILLE_GLOBALE_PAS) * TAILLE_GLOBALE_PAS, TAILLE_GLOBALE_MIN, TAILLE_GLOBALE_MAX);
+  majTours();
+  construireSelecteursVehicules();
+  const curseur = $('curseur-taille');
+  curseur.min = TAILLE_GLOBALE_MIN; curseur.max = TAILLE_GLOBALE_MAX; curseur.step = TAILLE_GLOBALE_PAS;
+  curseur.value = tailleChoisie;
+  $('val-taille').textContent = tailleChoisie + ' %';
+  if (tailleChoisie !== 100) $('reglages-test').open = true;
   const code = (params.get('partie') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   if (code.length === 4) {
     $('champ-code').value = code;
@@ -2140,7 +2435,8 @@ addEventListener('resize', redimensionner);
 })();
 
 // Accès de débogage depuis la console
-window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, tirer: () => { jeu.demandeTir = true; } };
+window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, VEHICULES, positionGanesh,
+  tirer: () => { jeu.demandeTir = true; } };
 </script>
 </body>
 </html>

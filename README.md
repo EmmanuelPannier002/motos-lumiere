@@ -8,12 +8,16 @@ Un seul fichier `index.html`, rien à installer, aucun compte nécessaire. Les d
 
 ## Lancer une partie à deux
 
-1. Ouvre le lien du jeu, entre ton pseudo, **choisis le circuit** et clique sur **Créer une partie**.
+1. Ouvre le lien du jeu, entre ton pseudo, **choisis le circuit, le nombre de tours (1 à 9) et ton véhicule**,
+   puis clique sur **Créer une partie**.
 2. Clique sur **Copier le lien** et envoie-le à ton adversaire (par exemple `…/motos-lumiere/?partie=KLMR`).
    Il ou elle peut aussi taper le code de 4 lettres dans « Rejoindre avec un code ».
-3. Dès que l'autre a rejoint, le circuit choisi s'affiche chez lui et le compte à rebours démarre en même temps sur les deux écrans.
-4. Course en **1 tour** : le meilleur temps gagne. Cliquez tous les deux sur **Rejouer** pour relancer sur le même circuit
-   (ou **Retour au menu** pour en changer).
+3. Ton adversaire choisit son propre véhicule avant de rejoindre. Dès qu'il ou elle a rejoint, le salon affiche
+   le circuit, le nombre de tours (« Circuit : Cœur — 3 tours »), le véhicule de chacun et la taille des motos,
+   puis le compte à rebours démarre en même temps sur les deux écrans.
+4. Le gagnant est celui qui boucle **tous les tours** avec le meilleur temps total. L'écran de fin affiche le temps total
+   et le meilleur tour de chacun. Cliquez tous les deux sur **Rejouer** pour relancer sur le même circuit
+   (on peut changer de véhicule juste avant), ou **Retour au menu** pour changer de circuit ou de nombre de tours.
 
 À gauche, ta moto ; à droite, la caméra de ton adversaire. **Entraînement solo** permet de découvrir un circuit sans adversaire.
 
@@ -23,10 +27,27 @@ Un seul fichier `index.html`, rien à installer, aucun compte nécessaire. Les d
 |---|---|
 | **Néon City** | lignes droites, chicane et épingle, bords violets |
 | **Cœur** | tracé en forme de cœur : épingle serrée dans le creux du haut, grand virage arrondi en bas, bords rose néon |
-| **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste, et Ganesh qui se promène tranquillement dans la jungle (point doré sur la mini-carte). Le décor est identique sur les deux écrans. |
+| **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste. Avant chaque départ, Ganesh se tient au bord de la ligne et bénit les motos (son auréole brille pendant le compte à rebours), puis il part se promener dans la jungle (point doré sur la mini-carte). Le décor est identique sur les deux écrans. |
 
 Pour ajouter un circuit : ajoute une entrée dans la liste `CIRCUITS` en haut de `index.html`
 (nom, points du tracé, largeur, ligne de départ, emplacements des boîtes de munitions).
+
+## Véhicules
+
+Chaque joueur choisit le sien (dans le menu, ou sur l'écran de fin avant de rejouer) :
+
+| Véhicule | Taille | Poids | Accélération | Vitesse de pointe | Maniabilité |
+|---|---|---|---|---|---|
+| **Léger** | petite (−15 %) | faible | élevée | un peu plus basse | très bonne |
+| **Moyen** | la moto d'origine +10 % | moyen | moyenne | moyenne | moyenne |
+| **Lourd** | grande (+25 %) | élevé | faible | un peu plus haute | plus faible |
+
+- La taille compte pour le dessin **et** les collisions (murs, autre moto, projectiles) : un Lourd est plus facile à toucher.
+- Dans les chocs, c'est la quantité de mouvement (poids × vitesse) qui compte : un Lourd lancé éjecte un Léger,
+  un Léger fait à peine bouger un Lourd.
+- Le boost (+100 % de la vitesse de croisière), le frottement contre les murs et le ralentissement après un tir reçu
+  fonctionnent de la même façon pour les trois.
+- Toutes les valeurs sont dans le tableau `VEHICULES` en haut du script.
 
 ## Commandes
 
@@ -41,13 +62,17 @@ Pour ajouter un circuit : ajoute une entrée dans la liste `CIRCUITS` en haut de
 
 - Les murs ralentissent (d'autant plus qu'on va vite). Les motos se percutent : celle qui va le plus vite pousse l'autre.
 - **Boîtes de munitions** (jaunes) : passer dessus donne 2 munitions, 4 au maximum. Une boîte prise réapparaît 8 secondes plus tard.
+- **Tours** : un tour ne compte que si on fait vraiment le tour du circuit (couper ou faire des allers-retours
+  sur la ligne ne sert à rien). Un message « Tour 3/5 » puis « Dernier tour ! » s'affiche au passage de la ligne.
 - **Tir** (touche D) : le projectile part droit devant. S'il touche l'adversaire, boum : sa vitesse est divisée par deux pendant 1,5 s,
   puis il est immunisé 2 s (sa moto clignote).
 - Petit secret : le pseudo **Appu** roule en vert néon.
 
 ## Réglages et dépannage
 
-- Tous les réglages (vitesses, boost, murs, poussée, munitions, tir, ralentissement, réseau) sont des constantes en haut du script dans `index.html`.
+- Tous les réglages (véhicules, boost, murs, poussée, munitions, tir, ralentissement, tours, réseau) sont des constantes en haut du script dans `index.html`.
+- **Réglages test → Taille des motos** (80 % à 150 %) : agrandit ou réduit tous les véhicules, dessin et collisions compris.
+  En multijoueur, c'est la valeur du créateur de la partie qui s'applique aux deux joueurs. La dernière valeur est retenue par le navigateur.
 - **Test de latence** : *Commandes et options → Debug : simuler 300 ms de latence*, ou ajoute `?lag=300` à l'adresse.
 - **La connexion ne s'établit pas** (certains réseaux d'entreprise ou 4G) : renseigne un serveur relais dans la constante `SERVEURS_TURN`.
 - La mise en relation utilise le serveur public gratuit de PeerJS ; ensuite, les données passent directement d'un navigateur à l'autre.
