@@ -20,18 +20,20 @@
   .cache { display: none !important; }
 
   /* Écrans plein page (menu, salon) */
-  .ecran { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+  .ecran { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center;
     padding: 16px; overflow: auto;
     background: radial-gradient(ellipse at 50% 30%, #121a3a 0%, #04050a 70%); }
-  .carte { width: 100%; max-width: 440px; background: rgba(10, 14, 32, 0.92);
-    border: 1px solid rgba(180, 155, 255, 0.35); border-radius: 14px; padding: 28px;
+  .ecran > .carte { margin: auto 0; }
+  .carte { width: 100%; max-width: 460px; background: rgba(10, 14, 32, 0.92);
+    border: 1px solid rgba(180, 155, 255, 0.35); border-radius: 14px; padding: 26px;
     box-shadow: 0 0 40px rgba(120, 90, 255, 0.18); }
   h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: 4px; text-align: center; color: #fff;
     text-shadow: 0 0 12px var(--cyan), 0 0 28px var(--cyan); }
   h1 span { color: #fff; text-shadow: 0 0 12px var(--orange), 0 0 28px var(--orange); }
   h2 { margin: 0 0 16px; text-align: center; letter-spacing: 2px; }
-  .sous-titre { text-align: center; color: var(--gris); margin: 0 0 22px; font-size: 14px; }
+  .sous-titre { text-align: center; color: var(--gris); margin: 0 0 20px; font-size: 14px; }
   label { display: block; font-size: 13px; color: var(--gris); margin: 14px 0 6px; }
+  label .aide { font-size: 11px; opacity: 0.8; }
   input[type=text] { width: 100%; padding: 11px 12px; border-radius: 8px; font-size: 16px;
     background: #070a18; color: var(--texte); border: 1px solid #2b3360; outline: none; }
   input[type=text]:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.2); }
@@ -55,10 +57,19 @@
   details ul { padding-left: 18px; margin: 8px 0; line-height: 1.6; }
   kbd { background: #1a2044; border: 1px solid #333c70; border-radius: 4px; padding: 1px 6px; font-size: 12px; color: var(--texte); }
   .case { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
+
+  /* Sélecteur de circuit */
+  .circuits { display: flex; gap: 10px; }
+  .circuit-carte { flex: 1; min-width: 0; margin: 0; padding: 6px 6px 8px; background: #070a18; color: var(--texte);
+    border: 1px solid #2b3360; box-shadow: none; font-size: 13px; font-weight: 600; }
+  .circuit-carte canvas { display: block; width: 100%; height: auto; margin-bottom: 4px; }
+  .circuit-carte.choisi { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.3); }
+
   .code-geant { font-size: 54px; font-weight: 800; letter-spacing: 14px; text-align: center; margin: 8px 0;
     color: #fff; text-shadow: 0 0 14px var(--cyan); font-family: ui-monospace, Menlo, monospace; }
   .lien { font-size: 13px; text-align: center; letter-spacing: 0; text-transform: none; font-weight: 400; }
-  .attente { text-align: center; color: var(--gris); margin-top: 16px; }
+  .circuit-info { text-align: center; margin: 14px 0 0; font-weight: 600; color: #ffd7e6; }
+  .attente { text-align: center; color: var(--gris); margin-top: 12px; }
   .attente::after { content: ""; animation: points 1.4s steps(4) infinite; }
   @keyframes points { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 
@@ -92,6 +103,9 @@
     <label for="champ-pseudo">Ton pseudo</label>
     <input id="champ-pseudo" type="text" maxlength="14" placeholder="Pilote" autocomplete="off">
 
+    <label>Circuit <span class="aide">(en multijoueur, c'est le créateur de la partie qui choisit)</span></label>
+    <div id="choix-circuit" class="circuits"></div>
+
     <button id="btn-creer">Créer une partie</button>
 
     <p class="ou">— ou rejoindre avec un code —</p>
@@ -110,8 +124,9 @@
         <li><kbd>←</kbd> <kbd>→</kbd> tourner</li>
         <li><kbd>↑</kbd> accélérer, <kbd>↓</kbd> freiner</li>
         <li><kbd>Espace</kbd> boost (jauge qui se recharge)</li>
+        <li><kbd>D</kbd> tirer (munitions dans les boîtes jaunes, 2 par boîte, 4 maximum)</li>
         <li><kbd>Échap</kbd> quitter la partie</li>
-        <li>Course en 1 tour : le meilleur temps gagne.</li>
+        <li>Course en 1 tour : le meilleur temps gagne. Un tir réussi divise la vitesse de l'adversaire par deux pendant 1,5 s.</li>
       </ul>
       <label class="case"><input id="chk-latence" type="checkbox"> Debug : simuler 300 ms de latence réseau</label>
     </details>
@@ -128,6 +143,7 @@
       <input id="salon-lien" class="lien" type="text" readonly>
       <button id="btn-copier">Copier le lien</button>
     </div>
+    <p class="circuit-info" id="salon-circuit"></p>
     <p class="attente" id="salon-statut">Connexion au serveur</p>
     <div id="salon-message" class="message cache"></div>
     <button id="btn-annuler" class="secondaire">Annuler</button>
@@ -141,7 +157,7 @@
     <table id="res-table"></table>
     <p id="res-info"></p>
     <button id="btn-rejouer">Rejouer</button>
-    <button id="btn-menu-res" class="secondaire">Retour au menu</button>
+    <button id="btn-menu-res" class="secondaire">Retour au menu (changer de circuit)</button>
   </div>
 </div>
 
@@ -182,8 +198,7 @@ const DUREE_RECHARGE_BOOST     = 7.0; // secondes pour remplir une jauge vide
 const SEUIL_REACTIVATION_BOOST = 0.15;// jauge minimale pour relancer un boost
 const RAMPE_BOOST              = 1.8; // montée/descente progressive de l'effet (par seconde)
 
-// --- Circuit et collisions ---
-const LARGEUR_PISTE          = 160;   // largeur de la piste (px)
+// --- Collisions (la largeur de piste est propre à chaque circuit, voir CIRCUITS) ---
 const RAYON_MOTO             = 14;    // rayon de collision d'une moto
 const FROTTEMENT_MUR         = 1.5;   // perte de vitesse au contact (proportion de v par seconde)
 const FROTTEMENT_MUR_IMPACT  = 5.0;   // perte supplémentaire si on tape le mur de face
@@ -196,12 +211,28 @@ const DELAI_ENTRE_CHOCS      = 0.25;  // s, évite d'empiler les chocs
 const DISTANCE_GRILLE        = 90;    // distance entre la grille de départ et la ligne
 const ECART_GRILLE           = 34;    // écart latéral des deux motos sur la grille
 
+// --- Munitions et tir ---
+const MUNITIONS_PAR_BOITE     = 2;     // une boîte donne 2 munitions…
+const MUNITIONS_MAX           = 4;     // …sans dépasser la réserve maximale
+const REAPPARITION_BOITE_MS   = 8000;  // une boîte prise revient au bout de 8 s
+const RAYON_PRISE_BOITE       = 28;    // distance à laquelle on ramasse une boîte
+const VITESSE_PROJECTILE      = VITESSE_MAX * 2; // 1440 px/s : 2 × une moto en plein boost
+const DUREE_VIE_PROJECTILE_MS = 2000;  // le projectile disparaît au bout de 2 s
+const RAYON_PROJECTILE        = 5;
+const DELAI_ENTRE_TIRS_MS     = 400;   // délai minimal entre deux tirs
+const FACTEUR_RALENTI         = 0.5;   // vitesse divisée par deux quand on est touché…
+const DUREE_RALENTI_MS        = 1500;  // …pendant 1,5 s (boost compris)
+const DUREE_IMMUNITE_MS       = 2000;  // puis 2 s d'immunité (la moto clignote)
+
 // --- Simulation et rendu ---
 const PAS_SIMULATION   = 1 / 120;     // pas fixe : même physique quel que soit l'écran
 const TRAINEE_DUREE    = 0.7;         // s, la traînée s'estompe vite
 const TRAINEE_OPACITE  = 0.22;        // opacité maximale (très discrète)
 const TRAINEE_EPAISSEUR = 3;
 const COULEURS = ['#00f0ff', '#ff8a1f']; // joueur 1 cyan, joueur 2 orange
+const VERT_APPU = '#39ff14';             // couleur spéciale du pseudo « Appu »
+const PSEUDO_VERT = 'appu';
+const COULEUR_BOITE = '#ffe14d';
 
 // --- Réseau ---
 const PREFIXE_PEER        = 'motoslumiere-fr-v1-'; // préfixe unique au jeu pour les identifiants PeerJS
@@ -226,22 +257,65 @@ const SERVEURS_TURN = [];
 const PEERJS_OPTIONS = {};
 
 /* =====================================================================
-   2. CIRCUIT — spline fermée, projection, points le long de la piste
+   2. CIRCUITS — liste de données, construction, projection
    ===================================================================== */
 
-// Points de contrôle de la ligne centrale (sens de course).
-// Ligne droite du bas → virage à droite → chicane → haut → épingle → retour.
-const POINTS_CONTROLE = [
-  [700, 1700], [1500, 1700], [2300, 1700],            // grande ligne droite (départ)
-  [2750, 1600], [2900, 1300],                         // grand virage à gauche
-  [2700, 1100], [2900, 850], [2750, 600],             // chicane
-  [2600, 320], [2200, 250], [1600, 270],              // courbe du haut
-  [1250, 350], [1200, 550], [1450, 700],              // épingle
-  [1950, 720], [2250, 900], [2150, 1150],             // enchaînement droite-gauche
-  [1700, 1250], [1000, 1200], [500, 1050],            // retour
-  [300, 1300], [400, 1600],                           // dernier virage
+// Tracé « Cœur » : courbe paramétrique classique du cœur
+//   x = 16 sin³t,  y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t
+// On ajoute ARRONDI × sin t à x : cela écarte les deux branches là où elles se
+// rejoignent (en haut et en bas). Le creux du haut, qui faisait une pointe, devient
+// une épingle arrondie (rayon ≈ 113 px), et la pointe du bas un grand virage.
+// Avec ces valeurs, les bords de la piste restent écartés d'au moins 170 px partout.
+function genererCoeur() {
+  const ARRONDI = 8, ECHELLE = 71.43, N = 720, pts = [];
+  for (let i = 0; i < N; i++) {
+    const t = (i / N) * 2 * Math.PI;
+    const x = 16 * Math.sin(t) ** 3 + ARRONDI * Math.sin(t);
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+    pts.push([x * ECHELLE, -y * ECHELLE]); // l'axe y de l'écran pointe vers le bas
+  }
+  return pts;
+}
+
+// Pour ajouter un circuit : ajoute une entrée à cette liste.
+//  - points   : la ligne centrale (lissée en spline si lissage = true)
+//  - largeur  : largeur de la piste
+//  - depart   : position de la ligne de départ/arrivée et angle (en radians) du sens de course
+//  - boites   : emplacements des boîtes de munitions : s = position le long du tour (0 à 1),
+//               lat = décalage latéral par rapport au centre de la piste (px)
+const CIRCUITS = [
+  {
+    id: 'neon', nom: 'Néon City',
+    largeur: 160, couleurBord: '#c9b8ff', halo: '150, 110, 255',
+    lissage: true,
+    points: [
+      [700, 1700], [1500, 1700], [2300, 1700],            // grande ligne droite (départ)
+      [2750, 1600], [2900, 1300],                         // grand virage
+      [2700, 1100], [2900, 850], [2750, 600],             // chicane
+      [2600, 320], [2200, 250], [1600, 270],              // courbe du haut
+      [1250, 350], [1200, 550], [1450, 700],              // épingle
+      [1950, 720], [2250, 900], [2150, 1150],             // enchaînement droite-gauche
+      [1700, 1250], [1000, 1200], [500, 1050],            // retour
+      [300, 1300], [400, 1600],                           // dernier virage
+    ],
+    depart: { x: 1100, y: 1700, angle: 0 },
+    boites: [
+      { s: 0.09, lat: -35 }, { s: 0.22, lat: 25 }, { s: 0.36, lat: 0 }, { s: 0.48, lat: -30 },
+      { s: 0.61, lat: 30 }, { s: 0.74, lat: 0 }, { s: 0.87, lat: -25 },
+    ],
+  },
+  {
+    id: 'coeur', nom: 'Cœur',
+    largeur: 150, couleurBord: '#ff5c9a', halo: '255, 40, 110',
+    lissage: false,
+    points: genererCoeur(),
+    depart: { x: -842, y: 664, angle: -2.55 },          // côté gauche, portion presque droite
+    boites: [
+      { s: 0.07, lat: 30 }, { s: 0.19, lat: -30 }, { s: 0.31, lat: 0 }, { s: 0.43, lat: 30 },
+      { s: 0.57, lat: -30 }, { s: 0.69, lat: 0 }, { s: 0.81, lat: 30 }, { s: 0.93, lat: -30 },
+    ],
+  },
 ];
-const POINT_DEPART = [1100, 1700];  // la ligne de départ/arrivée est ici
 const SUBDIVISIONS = 24;
 
 function catmullRom(p0, p1, p2, p3, t) {
@@ -250,17 +324,33 @@ function catmullRom(p0, p1, p2, p3, t) {
   return [f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])];
 }
 
-const Circuit = (() => {
-  const P = POINTS_CONTROLE, n = P.length;
+// Transforme une entrée de CIRCUITS en données prêtes à l'emploi (ligne centrale
+// échantillonnée, longueurs, chemin de dessin, boîtes).
+function construireCircuit(def) {
   let pts = [];
-  for (let i = 0; i < n; i++) {
-    const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
-    for (let k = 0; k < SUBDIVISIONS; k++) pts.push(catmullRom(p0, p1, p2, p3, k / SUBDIVISIONS));
+  if (def.lissage) {
+    const P = def.points, n = P.length;
+    for (let i = 0; i < n; i++) {
+      const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
+      for (let k = 0; k < SUBDIVISIONS; k++) pts.push(catmullRom(p0, p1, p2, p3, k / SUBDIVISIONS));
+    }
+  } else pts = def.points.map((p) => [p[0], p[1]]);
+
+  const indexDepart = () => {
+    let iDep = 0, dMin = Infinity;
+    pts.forEach((p, i) => { const d = Math.hypot(p[0] - def.depart.x, p[1] - def.depart.y); if (d < dMin) { dMin = d; iDep = i; } });
+    return iDep;
+  };
+  // On fait commencer la liste sur la ligne de départ (s = 0 à cet endroit)…
+  let i0 = indexDepart();
+  pts = pts.slice(i0).concat(pts.slice(0, i0));
+  // …et on l'oriente dans le sens de course donné par l'angle de départ.
+  const tx = pts[1][0] - pts[0][0], ty = pts[1][1] - pts[0][1];
+  if (tx * Math.cos(def.depart.angle) + ty * Math.sin(def.depart.angle) < 0) {
+    pts.reverse();
+    i0 = indexDepart();
+    pts = pts.slice(i0).concat(pts.slice(0, i0));
   }
-  // On fait commencer la liste sur la ligne de départ : s = 0 à cet endroit.
-  let iDep = 0, dMin = Infinity;
-  pts.forEach((p, i) => { const d = Math.hypot(p[0] - POINT_DEPART[0], p[1] - POINT_DEPART[1]); if (d < dMin) { dMin = d; iDep = i; } });
-  pts = pts.slice(iDep).concat(pts.slice(0, iDep));
 
   const N = pts.length;
   const xs = new Float64Array(N), ys = new Float64Array(N), lon = new Float64Array(N), cum = new Float64Array(N);
@@ -277,9 +367,41 @@ const Circuit = (() => {
   chemin.moveTo(xs[0], ys[0]);
   for (let i = 1; i < N; i++) chemin.lineTo(xs[i], ys[i]);
   chemin.closePath();
-  const m = LARGEUR_PISTE / 2;
-  return { N, xs, ys, lon, cum, L, chemin, minX: minX - m, minY: minY - m, maxX: maxX + m, maxY: maxY + m };
-})();
+  const m = def.largeur / 2;
+  const c = { id: def.id, nom: def.nom, largeur: def.largeur, couleurBord: def.couleurBord, halo: def.halo,
+    N, xs, ys, lon, cum, L, chemin, minX: minX - m, minY: minY - m, maxX: maxX + m, maxY: maxY + m, boites: [] };
+  c.boites = def.boites.map((b) => {
+    const p = pointSur(c, b.s * L);
+    return { x: p.x + Math.sin(p.a) * b.lat, y: p.y - Math.cos(p.a) * b.lat };
+  });
+  return c;
+}
+
+// Position et direction de la piste à l'abscisse s.
+function pointSur(c, s) {
+  const { N, xs, ys, lon, cum, L } = c;
+  s = ((s % L) + L) % L;
+  for (let i = 0; i < N; i++) {
+    if (cum[i] + lon[i] >= s) {
+      const j = (i + 1) % N, t = (s - cum[i]) / lon[i];
+      return { x: xs[i] + (xs[j] - xs[i]) * t, y: ys[i] + (ys[j] - ys[i]) * t,
+               a: Math.atan2(ys[j] - ys[i], xs[j] - xs[i]) };
+    }
+  }
+  return { x: xs[0], y: ys[0], a: 0 };
+}
+
+const CIRCUITS_PRETS = {};
+for (const def of CIRCUITS) CIRCUITS_PRETS[def.id] = construireCircuit(def);
+let Circuit = CIRCUITS_PRETS[CIRCUITS[0].id];   // circuit de la course en cours
+
+function utiliserCircuit(id) {
+  Circuit = CIRCUITS_PRETS[id] || CIRCUITS_PRETS[CIRCUITS[0].id];
+  jeu.circuitId = Circuit.id;
+  construireMiniCarte();
+}
+
+const pointA = (s) => pointSur(Circuit, s);
 
 // Point le plus proche de (x, y) sur la ligne centrale + abscisse curviligne s.
 function projeter(x, y) {
@@ -297,22 +419,8 @@ function projeter(x, y) {
   return { px: bpx, py: bpy, dist: Math.sqrt(bd2), s: cum[best] + bt * lon[best] };
 }
 
-// Position et direction de la piste à l'abscisse s.
-function pointA(s) {
-  const { N, xs, ys, lon, cum, L } = Circuit;
-  s = ((s % L) + L) % L;
-  for (let i = 0; i < N; i++) {
-    if (cum[i] + lon[i] >= s) {
-      const j = (i + 1) % N, t = (s - cum[i]) / lon[i];
-      return { x: xs[i] + (xs[j] - xs[i]) * t, y: ys[i] + (ys[j] - ys[i]) * t,
-               a: Math.atan2(ys[j] - ys[i], xs[j] - xs[i]) };
-    }
-  }
-  return { x: xs[0], y: ys[0], a: 0 };
-}
-
 /* =====================================================================
-   3. PHYSIQUE — motos, murs, chocs entre motos
+   3. PHYSIQUE — motos, murs, chocs, boîtes, projectiles
    ===================================================================== */
 
 const borne = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -322,7 +430,8 @@ const AUCUNE_COMMANDE = { gauche: false, droite: false, haut: false, bas: false,
 function nouvelleMoto(slot) {
   const m = { slot, x: 0, y: 0, a: 0, v: 0, w: 0, jauge: 1, fb: 0, boostActif: false,
     kx: 0, ky: 0, progres: 0, sPrec: 0, arrivee: false, contactMur: 0, cooldownChoc: 0,
-    dernierChoc: -1e9, traine: [], tTraine: 0, cam: null };
+    dernierChoc: -1e9, traine: [], tTraine: 0, cam: null,
+    munitions: 0, dernierTir: -1e9, ralentiJusqua: 0, immuniteJusqua: 0, ralenti: false, immun: false };
   placerSurGrille(m);
   return m;
 }
@@ -335,6 +444,7 @@ function placerSurGrille(m) {
   m.a = p.a; m.v = 0; m.w = 0; m.jauge = 1; m.fb = 0; m.boostActif = false;
   m.kx = 0; m.ky = 0; m.arrivee = false; m.contactMur = 0; m.cooldownChoc = 0;
   m.traine = []; m.cam = null;
+  m.munitions = 0; m.dernierTir = -1e9; m.ralentiJusqua = 0; m.immuniteJusqua = 0; m.ralenti = false; m.immun = false;
   const pr = projeter(m.x, m.y);
   m.sPrec = pr.s;
   m.progres = pr.s > Circuit.L / 2 ? pr.s - Circuit.L : pr.s; // légèrement négatif : derrière la ligne
@@ -342,6 +452,9 @@ function placerSurGrille(m) {
 
 // Avance une moto d'un pas fixe dt selon les commandes.
 function avancerMoto(m, cmd, dt, maintenant) {
+  m.ralenti = maintenant < m.ralentiJusqua;
+  m.immun = !m.ralenti && maintenant < m.immuniteJusqua;
+
   // Rotation douce et continue (un peu réduite à très basse vitesse)
   const facteurRot = ROTATION_MIN_FACTEUR + (1 - ROTATION_MIN_FACTEUR) * Math.min(1, m.v / VITESSE_CROISIERE);
   const sens = (cmd.droite ? 1 : 0) - (cmd.gauche ? 1 : 0);
@@ -354,9 +467,9 @@ function avancerMoto(m, cmd, dt, maintenant) {
   m.jauge = m.boostActif ? Math.max(0, m.jauge - dt / DUREE_BOOST) : Math.min(1, m.jauge + dt / DUREE_RECHARGE_BOOST);
   m.fb += borne((m.boostActif ? 1 : 0) - m.fb, -RAMPE_BOOST * dt, RAMPE_BOOST * dt);
 
-  // Vitesse : on tend vers une vitesse cible
+  // Vitesse : on tend vers une vitesse cible (divisée par deux si on a été touché)
   const gaz = cmd.haut || m.boostActif;
-  const cible = gaz ? VITESSE_CROISIERE * (1 + BONUS_BOOST * m.fb) : 0;
+  const cible = (gaz ? VITESSE_CROISIERE * (1 + BONUS_BOOST * m.fb) : 0) * (m.ralenti ? FACTEUR_RALENTI : 1);
   if (cmd.bas) m.v = Math.max(0, m.v - FREINAGE * dt);
   else if (m.v < cible) m.v = Math.min(cible, m.v + (ACCELERATION + ACCELERATION_BOOST * m.fb) * dt);
   else if (m.v > cible) m.v = Math.max(cible, m.v - (gaz ? DECELERATION_FIN_BOOST : DECELERATION_ROUE_LIBRE) * dt);
@@ -371,7 +484,7 @@ function avancerMoto(m, cmd, dt, maintenant) {
 
   // Murs : on ne traverse pas, on glisse, et on perd de la vitesse proportionnellement à v
   const pr = projeter(m.x, m.y);
-  const limite = LARGEUR_PISTE / 2 - RAYON_MOTO;
+  const limite = Circuit.largeur / 2 - RAYON_MOTO;
   if (pr.dist > limite) {
     const nx = (m.x - pr.px) / pr.dist, ny = (m.y - pr.py) / pr.dist;
     m.x = pr.px + nx * limite; m.y = pr.py + ny * limite;
@@ -382,10 +495,13 @@ function avancerMoto(m, cmd, dt, maintenant) {
     m.contactMur = 0.15;
   }
 
-  // Progression le long du tour (gère le passage de s = L à s = 0)
+  // Progression le long du tour (gère le passage de s = L à s = 0).
+  // Faire demi-tour fait reculer la progression ; un saut anormal (impossible en
+  // roulant, les murs empêchent de couper) est ignoré.
   let ds = pr.s - m.sPrec;
   if (ds < -Circuit.L / 2) ds += Circuit.L;
   if (ds > Circuit.L / 2) ds -= Circuit.L;
+  if (Math.abs(ds) > 100) ds = 0;
   m.progres += ds; m.sPrec = pr.s;
 
   ajouterTraine(m, dt, maintenant);
@@ -414,6 +530,105 @@ function chocMotos(moi, adv) {
   moi.cooldownChoc = DELAI_ENTRE_CHOCS;
   moi.dernierChoc = performance.now();
   jeu.nbChocs++;
+}
+
+// --- Boîtes de munitions (temps exprimés en « temps de course », synchronisé) ---
+const boiteVisible = (b, tc) => b.prise === null || tc >= b.prise + REAPPARITION_BOITE_MS;
+
+function ramasserBoites(tc) {
+  const m = jeu.moi;
+  jeu.boites.forEach((b, i) => {
+    if (m.munitions >= MUNITIONS_MAX || !boiteVisible(b, tc)) return; // réserve pleine : on laisse la boîte
+    if (Math.hypot(m.x - b.x, m.y - b.y) > RAYON_PRISE_BOITE) return;
+    m.munitions += Math.min(MUNITIONS_PAR_BOITE, MUNITIONS_MAX - m.munitions);
+    b.prise = tc;
+    jeu.nbBoites++;
+    etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
+    if (jeu.mode === 'duo') envoyerFiable({ t: 'boite', r: jeu.idCourse, i, tc });
+  });
+}
+
+// --- Projectiles ---
+function tirer(now, tc) {
+  const m = jeu.moi;
+  if (now - m.dernierTir < DELAI_ENTRE_TIRS_MS) return;
+  if (m.munitions <= 0) { jeu.videJusqua = now + 700; return; }   // indicateur « VIDE »
+  m.munitions--;
+  m.dernierTir = now;
+  const p = { id: jeu.slotMoi * 1e6 + (++jeu.compteurTirs), proprio: jeu.slotMoi,
+    x: m.x + Math.cos(m.a) * 22, y: m.y + Math.sin(m.a) * 22, a: m.a, v: VITESSE_PROJECTILE, ne: tc, mort: false };
+  jeu.projectiles.push(p);
+  jeu.nbTirs++;
+  if (jeu.mode === 'duo') envoyerFiable({ t: 'tir', r: jeu.idCourse, id: p.id,
+    x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, a: Math.round(p.a * 1e4) / 1e4, v: p.v, tc });
+}
+
+function avancerProjectile(p, dt) {
+  p.x += Math.cos(p.a) * p.v * dt;
+  p.y += Math.sin(p.a) * p.v * dt;
+  if (projeter(p.x, p.y).dist > Circuit.largeur / 2 - RAYON_PROJECTILE) {   // il touche un mur
+    p.mort = true;
+    etincelles(p.x, p.y, couleurSlot(p.proprio), 6, 120);
+  }
+}
+
+// C'est la victime qui détecte qu'elle est touchée (jamais par son propre tir)
+function verifierImpact(p, now) {
+  const moi = jeu.moi;
+  if (!p.mort && jeu.mode === 'duo' && p.proprio !== jeu.slotMoi && !moi.arrivee
+      && now >= moi.ralentiJusqua && now >= moi.immuniteJusqua
+      && Math.hypot(p.x - moi.x, p.y - moi.y) < RAYON_MOTO + RAYON_PROJECTILE) {
+    etreTouche(p, now);
+  }
+}
+
+function majProjectiles(dt, now, tc) {
+  for (const p of jeu.projectiles) {
+    if (p.mort) continue;
+    if (tc - p.ne > DUREE_VIE_PROJECTILE_MS) { p.mort = true; continue; }
+    avancerProjectile(p, dt);
+    verifierImpact(p, now);
+  }
+  jeu.projectiles = jeu.projectiles.filter((p) => !p.mort);
+}
+
+function etreTouche(p, now) {
+  const m = jeu.moi;
+  p.mort = true;
+  m.ralentiJusqua = now + DUREE_RALENTI_MS;
+  m.immuniteJusqua = m.ralentiJusqua + DUREE_IMMUNITE_MS;
+  m.v *= FACTEUR_RALENTI;
+  jeu.nbTouchesRecues++;
+  explosion(m.x, m.y, couleurSlot(m.slot));
+  envoyerFiable({ t: 'touche', r: jeu.idCourse, id: p.id, x: Math.round(m.x), y: Math.round(m.y) });
+}
+
+// --- Effets visuels : éclats et flash ---
+function etincelles(x, y, couleur, nb, vitesse) {
+  for (let i = 0; i < nb; i++) {
+    const a = Math.random() * Math.PI * 2, v = vitesse * (0.3 + Math.random() * 0.7);
+    jeu.particules.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vie: 0.25 + Math.random() * 0.3, vieMax: 0.55, couleur });
+  }
+}
+
+function explosion(x, y, couleur) {
+  for (let i = 0; i < 34; i++) {
+    const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 380;
+    jeu.particules.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vie: 0.5 + Math.random() * 0.6, vieMax: 1.1,
+      couleur: Math.random() < 0.35 ? '#ffffff' : couleur });
+  }
+  jeu.flashs.push({ x, y, t: performance.now(), couleur });
+}
+
+function majParticules(dt) {
+  for (const p of jeu.particules) {
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= 1 - 2.5 * dt; p.vy *= 1 - 2.5 * dt;
+    p.vie -= dt;
+  }
+  jeu.particules = jeu.particules.filter((p) => p.vie > 0);
+  const now = performance.now();
+  jeu.flashs = jeu.flashs.filter((f) => now - f.t < 900);
 }
 
 /* =====================================================================
@@ -455,6 +670,7 @@ function envoyer(msg) {
 
 // Envoi « fiable » : renvoyé tant que l'autre n'a pas accusé réception (le canal ne l'est pas).
 function envoyerFiable(msg) {
+  if (!Reseau.conn) return;
   msg.fid = ++Reseau.fid;
   Reseau.enAttente.set(msg.fid, { msg, t: performance.now() });
   envoyer(msg);
@@ -520,12 +736,23 @@ function recevoir(m) {
       jeu.etatAdv = m;
       break;
     case 'hello':
-      jeu.nomAdv = String(m.nom || 'Adversaire').slice(0, 14);
-      if (Reseau.estHote) { envoyerFiable({ t: 'hello', nom: jeu.nomMoi }); preparerDuo(); attendreSynchroPuisLancer(); }
-      else preparerDuo();
+      jeu.nomAdv = String(m.nom || 'Adversaire').trim().slice(0, 14) || 'Adversaire';
+      if (Reseau.estHote) {
+        // L'hôte répond avec son pseudo ET le circuit choisi, puis lance la synchro
+        envoyerFiable({ t: 'hello', nom: jeu.nomMoi, c: jeu.circuitId });
+        majSalon(jeu.nomAdv + ' a rejoint la partie ! Synchronisation');
+        attendreSynchroPuisLancer();
+      } else {
+        if (m.c) utiliserCircuit(m.c);
+        $('salon-circuit').textContent = 'Circuit : ' + Circuit.nom;
+        majSalon('Connecté à ' + jeu.nomAdv + ' ! Départ imminent');
+      }
       break;
     case 'depart':
-      if (!Reseau.estHote) lancerCourseLocale(m.at - Reseau.decalage, m.r);
+      if (!Reseau.estHote) {
+        if (jeu.mode === 'salon') { utiliserCircuit(m.c); preparerDuo(); }
+        lancerCourseLocale(m.at - Reseau.decalage, m.r);
+      }
       break;
     case 'arrivee':
       if (m.r === jeu.idCourse) { jeu.tempsAdv = m.temps; verifierFinCourse(); }
@@ -533,6 +760,36 @@ function recevoir(m) {
     case 'rejouer':
       if (m.r === jeu.idCourse) { jeu.rejouerAdv = true; majResultats(); verifierRejouer(); }
       break;
+    case 'boite': {                             // l'adversaire a pris une boîte
+      if (m.r !== jeu.idCourse || !jeu.boites[m.i]) return;
+      const b = jeu.boites[m.i];
+      // max : les deux joueurs finissent avec la même heure de prise, donc la même réapparition
+      b.prise = b.prise === null ? m.tc : Math.max(b.prise, m.tc);
+      etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
+      break;
+    }
+    case 'tir': {                               // l'adversaire a tiré
+      if (m.r !== jeu.idCourse || jeu.mode !== 'duo') return;
+      const p = { id: m.id, proprio: 1 - jeu.slotMoi, x: m.x, y: m.y, a: m.a, v: m.v, ne: m.tc, mort: false };
+      // On avance le projectile du temps écoulé depuis le tir (latence) pour qu'il soit au bon
+      // endroit, en vérifiant l'impact à chaque petit pas (sinon, à bout portant, il « sauterait » la moto)
+      let retard = Math.min((now - jeu.departA - m.tc) / 1000, DUREE_VIE_PROJECTILE_MS / 1000);
+      verifierImpact(p, now);
+      while (retard > 0 && !p.mort) {
+        const pas = Math.min(PAS_SIMULATION, retard);
+        avancerProjectile(p, pas); retard -= pas;
+        verifierImpact(p, now);
+      }
+      if (!p.mort) jeu.projectiles.push(p);
+      break;
+    }
+    case 'touche': {                            // mon tir a touché l'adversaire
+      if (m.r !== jeu.idCourse || !jeu.adv) return;
+      jeu.projectiles = jeu.projectiles.filter((p) => p.id !== m.id);
+      jeu.nbTouchesInfligees++;
+      explosion(m.x, m.y, couleurSlot(jeu.adv.slot));
+      break;
+    }
     case 'pleine':
       quitterReseau();
       afficherMenu("Cette partie est déjà complète.");
@@ -547,14 +804,15 @@ function envoyerEtat(now) {
   const m = jeu.moi, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
   envoyer({ t: 'e', q: ++Reseau.seq, ts: now, r: jeu.idCourse,
     x: r1(m.x), y: r1(m.y), a: r3(m.a), v: r1(m.v), w: r3(m.w), kx: r1(m.kx), ky: r1(m.ky),
-    j: r3(m.jauge), fb: r3(m.fb), b: m.boostActif ? 1 : 0, p: r1(m.progres), f: m.arrivee ? 1 : 0 });
+    j: r3(m.jauge), fb: r3(m.fb), b: m.boostActif ? 1 : 0, p: r1(m.progres), f: m.arrivee ? 1 : 0,
+    mu: m.munitions, ra: m.ralenti ? 1 : 0, im: m.immun ? 1 : 0 });
 }
 
 // Hôte : on attend quelques mesures de ping (décalage d'horloge fiable) avant le départ.
 function attendreSynchroPuisLancer() {
   const t0 = performance.now();
   const verif = () => {
-    if (jeu.mode !== 'duo') return;
+    if (jeu.mode !== 'salon') return;
     if (Reseau.echantillons.length >= 3 && performance.now() - t0 > 1200) lancerCourseHote();
     else setTimeout(verif, 100);
   };
@@ -562,9 +820,10 @@ function attendreSynchroPuisLancer() {
 }
 
 function lancerCourseHote() {
+  if (jeu.mode === 'salon') preparerDuo();
   const r = jeu.idCourse + 1;
   const at = performance.now() + COMPTE_A_REBOURS_MS;  // instant absolu du départ (horloge de l'hôte)
-  envoyerFiable({ t: 'depart', at, r });
+  envoyerFiable({ t: 'depart', at, r, c: jeu.circuitId });
   lancerCourseLocale(at, r);
 }
 
@@ -574,6 +833,7 @@ function creerPartie() {
   const peer = new Peer(PREFIXE_PEER + Reseau.code, optionsPeer());
   Reseau.peer = peer;
   afficherSalon(true);
+  $('salon-circuit').textContent = 'Circuit : ' + Circuit.nom;
   peer.on('open', () => {
     $('salon-code').textContent = Reseau.code;
     $('salon-lien').value = lienPartie(Reseau.code);
@@ -599,6 +859,7 @@ function rejoindrePartie(code) {
   const peer = new Peer(optionsPeer());
   Reseau.peer = peer;
   afficherSalon(false);
+  $('salon-circuit').textContent = 'Circuit : choisi par le créateur de la partie';
   majSalon('Connexion à la partie ' + code);
   peer.on('open', () => {
     const c = peer.connect(PREFIXE_PEER + code, { reliable: false, serialization: 'json' });
@@ -661,11 +922,25 @@ function adversaireParti(texte) {
 const jeu = {
   mode: 'menu',          // 'menu' | 'salon' | 'solo' | 'duo' | 'deconnecte'
   phase: 'attente',      // 'attente' | 'compte' | 'course'
+  circuitId: CIRCUITS[0].id,
   moi: null, adv: null, etatAdv: null,
   slotMoi: 0, nomMoi: 'Pilote', nomAdv: 'Adversaire',
   idCourse: 0, departA: 0, monTemps: null, tempsAdv: null,
-  rejouerMoi: false, rejouerAdv: false, nbChocs: 0,
+  rejouerMoi: false, rejouerAdv: false,
+  boites: [], projectiles: [], particules: [], flashs: [],
+  demandeTir: false, videJusqua: 0, compteurTirs: 0,
+  nbChocs: 0, nbBoites: 0, nbTirs: 0, nbTouchesRecues: 0, nbTouchesInfligees: 0,
 };
+
+// Couleur d'un joueur : cyan / orange, ou vert néon pour le pseudo « Appu »
+// (si les deux s'appellent Appu, le deuxième garde sa couleur normale).
+const estAppu = (nom) => String(nom || '').trim().toLowerCase() === PSEUDO_VERT;
+const nomSlot = (slot) => slot === jeu.slotMoi ? jeu.nomMoi : (jeu.mode === 'duo' ? jeu.nomAdv : '');
+function couleurSlot(slot) {
+  if (slot === 0 && estAppu(nomSlot(0))) return VERT_APPU;
+  if (slot === 1 && estAppu(nomSlot(1)) && !estAppu(nomSlot(0))) return VERT_APPU;
+  return COULEURS[slot];
+}
 
 function preparerDuo() {
   if (jeu.mode === 'duo') return;
@@ -679,6 +954,7 @@ function preparerDuo() {
 }
 
 function lancerSolo() {
+  utiliserCircuit(circuitChoisi);
   jeu.mode = 'solo';
   jeu.slotMoi = 0;
   jeu.adv = null; jeu.etatAdv = null;
@@ -697,6 +973,9 @@ function lancerCourseLocale(departA, idCourse) {
   jeu.monTemps = null; jeu.tempsAdv = null;
   jeu.rejouerMoi = false; jeu.rejouerAdv = false;
   jeu.etatAdv = null;
+  jeu.boites = Circuit.boites.map((b) => ({ x: b.x, y: b.y, prise: null }));
+  jeu.projectiles = []; jeu.particules = []; jeu.flashs = [];
+  jeu.demandeTir = false;
   placerSurGrille(jeu.moi);
   if (jeu.adv) placerSurGrille(jeu.adv);
   cacher('ecran-resultats');
@@ -707,12 +986,18 @@ function pasSimulation(dt, now) {
   if (jeu.mode !== 'solo' && jeu.mode !== 'duo') return;
   if (jeu.phase === 'compte' && now >= jeu.departA) jeu.phase = 'course';
   const enCourse = jeu.phase === 'course' && !jeu.moi.arrivee;
+  const tc = now - jeu.departA;   // temps de course (synchronisé entre les deux machines)
   avancerMoto(jeu.moi, enCourse ? touches : AUCUNE_COMMANDE, dt, now);
+
+  if (jeu.demandeTir) { jeu.demandeTir = false; if (enCourse) tirer(now, tc); }
+  if (enCourse) ramasserBoites(tc);
 
   if (jeu.mode === 'duo') {
     majAdversaire(dt, now);
     if (jeu.phase === 'course' && jeu.etatAdv) chocMotos(jeu.moi, jeu.adv);
   }
+  majProjectiles(dt, now, tc);
+  majParticules(dt);
 
   // Arrivée : temps mesuré depuis le départ synchronisé
   if (enCourse && jeu.moi.progres >= Circuit.L) {
@@ -739,10 +1024,11 @@ function majAdversaire(dt, now) {
     py = e.y + Math.sin(e.a) * e.v * age;
   }
   px += e.kx * age; py += e.ky * age;
-  const pr = projeter(px, py), limite = LARGEUR_PISTE / 2 - RAYON_MOTO;
+  const pr = projeter(px, py), limite = Circuit.largeur / 2 - RAYON_MOTO;
   if (pr.dist > limite) { px = pr.px + (px - pr.px) / pr.dist * limite; py = pr.py + (py - pr.py) / pr.dist * limite; }
 
   adv.v = e.v; adv.w = e.w; adv.jauge = e.j; adv.fb = e.fb; adv.boostActif = !!e.b; adv.progres = e.p; adv.arrivee = !!e.f;
+  adv.munitions = e.mu || 0; adv.ralenti = !!e.ra; adv.immun = !!e.im;
   const ex = px - adv.x, ey = py - adv.y;
   if (ex * ex + ey * ey > SEUIL_TELEPORTATION * SEUIL_TELEPORTATION) {
     adv.x = px; adv.y = py; adv.a = pa; adv.traine = [];
@@ -781,7 +1067,7 @@ function boucle(t) {
 }
 
 /* =====================================================================
-   5. RENDU — écran partagé, piste néon, motos, traînées, HUD
+   5. RENDU — écran partagé, piste néon, motos, boîtes, tirs, HUD
    ===================================================================== */
 
 const canvas = document.getElementById('jeu');
@@ -795,24 +1081,32 @@ function redimensionner() {
   construireMiniCarte();
 }
 
-function construireMiniCarte() {
-  const W = 200, H = 130, marge = 10;
-  const c = document.createElement('canvas');
-  c.width = W * dpr; c.height = H * dpr;
-  const g = c.getContext('2d');
-  const sc = Math.min((W - 2 * marge) / (Circuit.maxX - Circuit.minX), (H - 2 * marge) / (Circuit.maxY - Circuit.minY));
-  const ox = (W - (Circuit.maxX - Circuit.minX) * sc) / 2, oy = (H - (Circuit.maxY - Circuit.minY) * sc) / 2;
-  const vers = (x, y) => [(ox + (x - Circuit.minX) * sc) * dpr, (oy + (y - Circuit.minY) * sc) * dpr];
-  g.fillStyle = 'rgba(5, 8, 22, 0.75)';
-  g.strokeStyle = 'rgba(180, 155, 255, 0.35)';
-  g.lineWidth = dpr;
-  g.beginPath(); g.roundRect(0.5 * dpr, 0.5 * dpr, (W - 1) * dpr, (H - 1) * dpr, 8 * dpr); g.fill(); g.stroke();
+// Dessine le tracé d'un circuit dans un petit canvas (mini-carte, aperçus du menu)
+function dessinerTrace(g, c, W, H, marge, echelleTrait, avecFond) {
+  const sc = Math.min((W - 2 * marge) / (c.maxX - c.minX), (H - 2 * marge) / (c.maxY - c.minY));
+  const ox = (W - (c.maxX - c.minX) * sc) / 2, oy = (H - (c.maxY - c.minY) * sc) / 2;
+  const vers = (x, y) => [(ox + (x - c.minX) * sc) * echelleTrait, (oy + (y - c.minY) * sc) * echelleTrait];
+  if (avecFond) {
+    g.fillStyle = 'rgba(5, 8, 22, 0.75)';
+    g.strokeStyle = `rgba(${c.halo}, 0.4)`;
+    g.lineWidth = echelleTrait;
+    g.beginPath(); g.roundRect(0.5 * echelleTrait, 0.5 * echelleTrait, (W - 1) * echelleTrait, (H - 1) * echelleTrait, 8 * echelleTrait); g.fill(); g.stroke();
+  }
   g.beginPath();
-  for (let i = 0; i <= Circuit.N; i++) { const [x, y] = vers(Circuit.xs[i % Circuit.N], Circuit.ys[i % Circuit.N]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
-  g.strokeStyle = 'rgba(180, 155, 255, 0.75)'; g.lineWidth = 3 * dpr; g.lineJoin = 'round'; g.stroke();
-  const [dx, dy] = vers(Circuit.xs[0], Circuit.ys[0]);
-  g.fillStyle = '#fff'; g.fillRect(dx - 1.5 * dpr, dy - 5 * dpr, 3 * dpr, 10 * dpr);
-  miniCarte = { canvas: c, W, H, vers };
+  for (let i = 0; i <= c.N; i++) { const [x, y] = vers(c.xs[i % c.N], c.ys[i % c.N]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = c.couleurBord; g.globalAlpha = 0.85; g.lineWidth = 3 * echelleTrait; g.lineJoin = 'round'; g.stroke();
+  g.globalAlpha = 1;
+  const [dx, dy] = vers(c.xs[0], c.ys[0]);
+  g.fillStyle = '#fff'; g.fillRect(dx - 1.5 * echelleTrait, dy - 5 * echelleTrait, 3 * echelleTrait, 10 * echelleTrait);
+  return vers;
+}
+
+function construireMiniCarte() {
+  const W = 200, H = 130;
+  const cv = document.createElement('canvas');
+  cv.width = W * dpr; cv.height = H * dpr;
+  const vers = dessinerTrace(cv.getContext('2d'), Circuit, W, H, 10, dpr, true);
+  miniCarte = { canvas: cv, W, H, vers };
 }
 
 function rendu(now) {
@@ -820,7 +1114,7 @@ function rendu(now) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#04050a';
   ctx.fillRect(0, 0, W, H);
-  if (jeu.mode === 'menu' || !jeu.moi) return;
+  if (jeu.mode === 'menu' || jeu.mode === 'salon' || !jeu.moi) return;
 
   const duo = !!jeu.adv;
   const vues = duo
@@ -861,35 +1155,39 @@ function dessinerVue(v, H, now) {
   for (let y = y0; y <= y1; y += pasG) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
   ctx.strokeStyle = 'rgba(70, 90, 170, 0.13)'; ctx.lineWidth = 1.5 / zoom; ctx.stroke();
 
-  // Piste : halo, bord lumineux, surface, pointillés centraux
+  // Piste : halo, bord lumineux (couleur propre au circuit), surface, pointillés centraux
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const piste = Circuit.chemin;
-  ctx.strokeStyle = 'rgba(150, 110, 255, 0.08)'; ctx.lineWidth = LARGEUR_PISTE + 44; ctx.stroke(piste);
-  ctx.strokeStyle = 'rgba(150, 110, 255, 0.22)'; ctx.lineWidth = LARGEUR_PISTE + 16; ctx.stroke(piste);
-  ctx.strokeStyle = '#c9b8ff';                   ctx.lineWidth = LARGEUR_PISTE + 5;  ctx.stroke(piste);
-  ctx.strokeStyle = '#0a0d1c';                   ctx.lineWidth = LARGEUR_PISTE;      ctx.stroke(piste);
+  const piste = Circuit.chemin, Lp = Circuit.largeur;
+  ctx.strokeStyle = `rgba(${Circuit.halo}, 0.08)`; ctx.lineWidth = Lp + 44; ctx.stroke(piste);
+  ctx.strokeStyle = `rgba(${Circuit.halo}, 0.22)`; ctx.lineWidth = Lp + 16; ctx.stroke(piste);
+  ctx.strokeStyle = Circuit.couleurBord;            ctx.lineWidth = Lp + 5;  ctx.stroke(piste);
+  ctx.strokeStyle = '#0a0d1c';                      ctx.lineWidth = Lp;      ctx.stroke(piste);
   ctx.setLineDash([30, 40]);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'; ctx.lineWidth = 3; ctx.stroke(piste);
   ctx.setLineDash([]);
 
   dessinerLigneDepart();
+  dessinerBoites(now);
 
-  // Traînées (décoratives), puis ma moto, puis l'adversaire TOUJOURS au premier plan
+  // Traînées (décoratives), projectiles, éclats, puis ma moto, puis l'adversaire TOUJOURS au premier plan
   const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
   for (const mo of motos) dessinerTraine(mo, now);
-  dessinerMoto(jeu.moi, COULEURS[jeu.slotMoi], null, now);
-  if (jeu.adv) dessinerMoto(jeu.adv, COULEURS[1 - jeu.slotMoi], v.estMoi ? jeu.nomAdv : null, now);
+  dessinerProjectiles();
+  dessinerEffets(now);
+  dessinerMoto(jeu.moi, couleurSlot(jeu.moi.slot), null, now);
+  if (jeu.adv) dessinerMoto(jeu.adv, couleurSlot(jeu.adv.slot), v.estMoi ? jeu.nomAdv : null, now);
+  dessinerBoum(now);
   ctx.restore();
 }
 
 function dessinerLigneDepart() {
-  const p = pointA(0), c = 10;
+  const p = pointA(0), c = 10, Lp = Circuit.largeur;
   ctx.save();
   ctx.translate(p.x, p.y); ctx.rotate(p.a);
-  for (let i = 0; i < LARGEUR_PISTE / c; i++) {
+  for (let i = 0; i < Lp / c; i++) {
     for (let r = 0; r < 2; r++) {
       ctx.fillStyle = (i + r) % 2 ? 'rgba(255,255,255,0.85)' : 'rgba(20,20,30,0.9)';
-      ctx.fillRect(-c + r * c, -LARGEUR_PISTE / 2 + i * c, c, c);
+      ctx.fillRect(-c + r * c, -Lp / 2 + i * c, c, Math.min(c, Lp / 2 - (-Lp / 2 + i * c)));
     }
   }
   // Repères de la grille de départ
@@ -900,11 +1198,83 @@ function dessinerLigneDepart() {
   ctx.restore();
 }
 
+function dessinerBoites(now) {
+  const tc = now - jeu.departA;
+  for (const b of jeu.boites) {
+    if (!boiteVisible(b, tc)) continue;
+    const pulse = 0.5 + 0.5 * Math.sin(now / 260 + b.x * 0.01);
+    const taille = 16 + 3 * pulse;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.rotate(now / 1500);
+    ctx.shadowColor = COULEUR_BOITE; ctx.shadowBlur = 10 + 12 * pulse;
+    ctx.strokeStyle = COULEUR_BOITE; ctx.lineWidth = 3;
+    ctx.fillStyle = `rgba(255, 225, 77, ${0.15 + 0.2 * pulse})`;
+    ctx.fillRect(-taille / 2, -taille / 2, taille, taille);
+    ctx.strokeRect(-taille / 2, -taille / 2, taille, taille);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = COULEUR_BOITE;          // deux « balles » dans la boîte
+    ctx.fillRect(-4, -5, 3, 10); ctx.fillRect(1, -5, 3, 10);
+    ctx.restore();
+  }
+}
+
+function dessinerProjectiles() {
+  for (const p of jeu.projectiles) {
+    const coul = couleurSlot(p.proprio);
+    ctx.save();
+    ctx.translate(p.x, p.y); ctx.rotate(p.a);
+    const gr = ctx.createLinearGradient(-60, 0, 0, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, coul);
+    ctx.strokeStyle = gr; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(0, 0); ctx.stroke();
+    ctx.shadowColor = coul; ctx.shadowBlur = 14;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(0, 0, RAYON_PROJECTILE, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function dessinerEffets(now) {
+  // Flash court
+  for (const f of jeu.flashs) {
+    const age = (now - f.t) / 1000;
+    if (age > 0.3) continue;
+    const r = 40 + age * 500, a = 1 - age / 0.3;
+    const gr = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
+    gr.addColorStop(0, `rgba(255,255,255,${0.9 * a})`);
+    gr.addColorStop(0.4, f.couleur);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  // Éclats néon
+  for (const p of jeu.particules) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.vie / (p.vieMax * 0.6)));
+    ctx.fillStyle = p.couleur;
+    ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function dessinerBoum(now) {
+  for (const f of jeu.flashs) {
+    const age = (now - f.t) / 1000;
+    ctx.globalAlpha = Math.max(0, 1 - age / 0.9);
+    ctx.font = '900 34px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff'; ctx.shadowColor = f.couleur; ctx.shadowBlur = 18;
+    ctx.fillText('BOUM !', f.x, f.y - 40 - age * 60);
+    ctx.shadowBlur = 0;
+  }
+  ctx.globalAlpha = 1;
+}
+
 function dessinerTraine(m, now) {
   const tr = m.traine;
   if (tr.length < 2) return;
-  const coul = COULEURS[m.slot];
-  ctx.strokeStyle = coul; ctx.lineWidth = TRAINEE_EPAISSEUR; ctx.lineCap = 'round';
+  ctx.strokeStyle = couleurSlot(m.slot); ctx.lineWidth = TRAINEE_EPAISSEUR; ctx.lineCap = 'round';
   for (let i = 1; i < tr.length; i++) {
     const vie = 1 - (now - tr[i].t) / (TRAINEE_DUREE * 1000);
     if (vie <= 0) continue;
@@ -922,15 +1292,20 @@ function dessinerMoto(m, couleur, etiquette, now) {
     ctx.textAlign = 'center'; ctx.fillStyle = couleur;
     ctx.fillText(etiquette, 0, -26);
   }
+  // Immunité : la moto clignote. Ralentie : fumée et étincelles.
+  if (m.immun && Math.floor(now / 110) % 2) ctx.globalAlpha = 0.25;
+  if (m.ralenti) {
+    ctx.fillStyle = 'rgba(255, 80, 80, 0.9)';
+    for (let i = 0; i < 5; i++) ctx.fillRect((Math.random() - 0.5) * 34, (Math.random() - 0.5) * 26, 3, 3);
+  }
   ctx.rotate(m.a);
   // Flamme de boost
   if (m.fb > 0.02) {
     const lg = 14 + 34 * m.fb * (0.85 + 0.15 * Math.sin(now / 30));
     const gr = ctx.createLinearGradient(-16, 0, -16 - lg, 0);
     gr.addColorStop(0, couleur); gr.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = gr; ctx.globalAlpha = 0.8;
+    ctx.fillStyle = gr;
     ctx.beginPath(); ctx.moveTo(-15, -5); ctx.lineTo(-16 - lg, 0); ctx.lineTo(-15, 5); ctx.fill();
-    ctx.globalAlpha = 1;
   }
   // Étincelles quand on frotte un mur ou après un choc
   if (m.contactMur > 0 || now - m.dernierChoc < 150) {
@@ -958,7 +1333,7 @@ function formaterTemps(ms) {
 }
 
 function dessinerHUD(v, H, now) {
-  const u = dpr, m = v.moto, coul = COULEURS[m.slot];
+  const u = dpr, m = v.moto, coul = couleurSlot(m.slot);
   const x0 = v.x, w = v.w;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.textBaseline = 'alphabetic';
@@ -982,35 +1357,66 @@ function dessinerHUD(v, H, now) {
   ctx.fillStyle = coul; ctx.fillRect(bx, by, bw * prog, bh);
   ctx.font = `${12 * u}px "Segoe UI", system-ui, sans-serif`;
   ctx.fillStyle = '#aab3d8';
-  ctx.fillText('Tour : ' + Math.round(prog * 100) + ' %', bx, by + 24 * u);
+  ctx.fillText('Tour : ' + Math.round(prog * 100) + ' %  ·  ' + Circuit.nom, bx, by + 24 * u);
 
-  // Mini-carte avec les deux motos
+  // Mini-carte avec boîtes, projectiles et les deux motos
   if (miniCarte) {
     const mx = x0 + w - (largMini + 16) * u, my = 16 * u;
     ctx.drawImage(miniCarte.canvas, mx, my, largMini * u, hautMini * u);
+    const pos = (x, y) => { const [px, py] = miniCarte.vers(x, y); return [mx + px * ech, my + py * ech]; };
+    const tc = now - jeu.departA;
+    ctx.fillStyle = COULEUR_BOITE;
+    for (const b of jeu.boites) {
+      if (!boiteVisible(b, tc)) continue;
+      const [px, py] = pos(b.x, b.y);
+      ctx.fillRect(px - 2 * u, py - 2 * u, 4 * u, 4 * u);
+    }
+    for (const p of jeu.projectiles) {
+      const [px, py] = pos(p.x, p.y);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.arc(px, py, 1.8 * u, 0, Math.PI * 2); ctx.fill();
+    }
     const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
     for (const mo of motos) {
-      let [px, py] = miniCarte.vers(mo.x, mo.y);
-      px *= ech; py *= ech;
-      ctx.fillStyle = COULEURS[mo.slot];
-      ctx.shadowColor = COULEURS[mo.slot]; ctx.shadowBlur = 8 * u;
-      ctx.beginPath(); ctx.arc(mx + px, my + py, (mo === m ? 4.5 : 3.5) * u, 0, Math.PI * 2); ctx.fill();
+      const [px, py] = pos(mo.x, mo.y), cm = couleurSlot(mo.slot);
+      ctx.fillStyle = cm;
+      ctx.shadowColor = cm; ctx.shadowBlur = 8 * u;
+      ctx.beginPath(); ctx.arc(px, py, (mo === m ? 4.5 : 3.5) * u, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
     }
+  }
+
+  // Munitions (icônes de 0 à 4)
+  const ix = x0 + 22 * u, iy = H - 122 * u;
+  for (let i = 0; i < MUNITIONS_MAX; i++) {
+    const x = ix + i * 18 * u;
+    ctx.beginPath(); ctx.roundRect(x, iy, 10 * u, 18 * u, [5 * u, 5 * u, 2 * u, 2 * u]);
+    if (i < m.munitions) { ctx.fillStyle = coul; ctx.shadowColor = coul; ctx.shadowBlur = 8 * u; ctx.fill(); ctx.shadowBlur = 0; }
+    else { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5 * u; ctx.stroke(); }
+  }
+  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'left';
+  if (v.estMoi && now < jeu.videJusqua) {
+    ctx.fillStyle = Math.floor(now / 120) % 2 ? '#ff5050' : '#ffb0b0';
+    ctx.font = `800 ${14 * u}px "Segoe UI", system-ui, sans-serif`;
+    ctx.fillText('VIDE !', ix + MUNITIONS_MAX * 18 * u + 6 * u, iy + 14 * u);
+  } else {
+    ctx.fillStyle = '#aab3d8';
+    ctx.fillText(v.estMoi ? 'MUNITIONS (D)' : 'MUNITIONS', ix + MUNITIONS_MAX * 18 * u + 6 * u, iy + 13 * u);
   }
 
   // Vitesse
   const kmh = Math.round(m.v * 0.5);
   ctx.textAlign = 'left';
   ctx.font = `700 ${46 * u}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = m.ralenti ? '#ff7070' : '#fff';
   ctx.shadowColor = coul; ctx.shadowBlur = 10 * u;
   ctx.fillText(String(kmh), x0 + 22 * u, H - 52 * u);
   ctx.shadowBlur = 0;
   const lgV = ctx.measureText(String(kmh)).width;
   ctx.font = `${14 * u}px "Segoe UI", system-ui, sans-serif`;
   ctx.fillStyle = '#aab3d8';
-  ctx.fillText('km/h', x0 + 28 * u + lgV, H - 52 * u);
+  ctx.fillText(m.ralenti ? 'km/h  touché !' : 'km/h', x0 + 28 * u + lgV, H - 52 * u);
 
   // Jauge de boost
   const gx = x0 + 22 * u, gy = H - 36 * u, gw = 200 * u, gh = 12 * u;
@@ -1057,7 +1463,7 @@ function dessinerCompteARebours(now, W, H) {
   if (!texte) return;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `900 ${taille * u}px "Segoe UI", system-ui, sans-serif`;
-  ctx.fillStyle = '#fff'; ctx.shadowColor = '#b49bff'; ctx.shadowBlur = 30 * u;
+  ctx.fillStyle = '#fff'; ctx.shadowColor = Circuit.couleurBord; ctx.shadowBlur = 30 * u;
   ctx.fillText(texte, W / 2, H * 0.42);
   ctx.shadowBlur = 0; ctx.textBaseline = 'alphabetic';
 }
@@ -1073,7 +1479,7 @@ function dessinerPing(W, H) {
 }
 
 /* =====================================================================
-   6. INTERFACE — menus, clavier, boutons
+   6. INTERFACE — menus, sélecteur de circuit, clavier, boutons
    ===================================================================== */
 
 const $ = (id) => document.getElementById(id);
@@ -1082,6 +1488,7 @@ const cacher = (id) => $(id).classList.add('cache');
 function cacherEcrans() { ['ecran-menu', 'ecran-salon', 'ecran-resultats', 'ecran-alerte'].forEach(cacher); }
 
 const params = new URLSearchParams(location.search);
+let circuitChoisi = CIRCUITS[0].id;   // choix du menu (utilisé en solo et quand on crée une partie)
 
 function lienPartie(code) { return location.origin + location.pathname + '?partie=' + code; }
 
@@ -1093,9 +1500,35 @@ function lirePseudo() {
   return p;
 }
 
+// Sélecteur de circuit avec un aperçu du tracé
+function construireSelecteurCircuits() {
+  const zone = $('choix-circuit');
+  zone.innerHTML = '';
+  for (const def of CIRCUITS) {
+    const c = CIRCUITS_PRETS[def.id];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'circuit-carte' + (def.id === circuitChoisi ? ' choisi' : '');
+    btn.dataset.id = def.id;
+    const cv = document.createElement('canvas');
+    const r = window.devicePixelRatio || 1;
+    cv.width = 160 * r; cv.height = 90 * r;
+    dessinerTrace(cv.getContext('2d'), c, 160, 90, 8, r, false);
+    btn.append(cv, document.createTextNode(def.nom));
+    btn.onclick = () => {
+      circuitChoisi = def.id;
+      try { localStorage.setItem('motos-lumiere-circuit', def.id); } catch (e) {}
+      zone.querySelectorAll('.circuit-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.id === def.id));
+    };
+    zone.append(btn);
+  }
+}
+
 function afficherMenu(message) {
   jeu.mode = 'menu';
   jeu.moi = null; jeu.adv = null; jeu.etatAdv = null;
+  jeu.nomAdv = 'Adversaire';
+  jeu.projectiles = []; jeu.particules = []; jeu.flashs = [];
   cacherEcrans(); cacher('btn-quitter');
   montrer('ecran-menu');
   const zone = $('menu-message');
@@ -1138,7 +1571,8 @@ function majResultats() {
     const tr = document.createElement('tr');
     const tdN = document.createElement('td'), tdT = document.createElement('td'), tdE = document.createElement('td');
     const pastille = document.createElement('span');
-    pastille.className = 'pastille'; pastille.style.background = COULEURS[l.slot]; pastille.style.boxShadow = '0 0 8px ' + COULEURS[l.slot];
+    const coul = couleurSlot(l.slot);
+    pastille.className = 'pastille'; pastille.style.background = coul; pastille.style.boxShadow = '0 0 8px ' + coul;
     tdN.append(pastille, document.createTextNode(l.nom));
     tdT.className = 'temps'; tdT.textContent = formaterTemps(l.temps);
     tdE.className = 'ecart'; tdE.textContent = l.temps !== meilleur ? '+' + ((l.temps - meilleur) / 1000).toFixed(2) + ' s' : '';
@@ -1148,24 +1582,32 @@ function majResultats() {
   const titre = $('res-titre'), info = $('res-info'), btn = $('btn-rejouer');
   if (jeu.mode === 'solo') {
     titre.textContent = 'Tour terminé !';
-    info.textContent = '';
-    btn.disabled = false; btn.textContent = 'Rejouer';
+    info.textContent = 'Circuit : ' + Circuit.nom;
+    btn.disabled = false; btn.textContent = 'Rejouer (même circuit)';
     return;
   }
   if (jeu.monTemps < jeu.tempsAdv) titre.textContent = 'Victoire ! 🏆';
   else if (jeu.monTemps > jeu.tempsAdv) titre.textContent = 'Défaite…';
   else titre.textContent = 'Égalité parfaite !';
   if (jeu.rejouerMoi) { btn.disabled = true; btn.textContent = 'En attente de ' + jeu.nomAdv + '…'; }
-  else { btn.disabled = false; btn.textContent = 'Rejouer'; }
-  info.textContent = jeu.rejouerAdv && !jeu.rejouerMoi ? jeu.nomAdv + ' veut rejouer !' : '';
+  else { btn.disabled = false; btn.textContent = 'Rejouer (même circuit)'; }
+  const tirs = 'Tirs réussis : ' + jeu.nbTouchesInfligees + ' · reçus : ' + jeu.nbTouchesRecues;
+  info.textContent = jeu.rejouerAdv && !jeu.rejouerMoi ? jeu.nomAdv + ' veut rejouer !' : tirs;
 }
 
-// --- Clavier : flèches + espace, sans faire défiler la page ---
+// --- Clavier : flèches + espace + D, sans faire défiler la page ---
 const touches = { gauche: false, droite: false, haut: false, bas: false, boost: false };
 const CORRESPONDANCE = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Space: 'boost' };
 function enSaisie() { const el = document.activeElement; return el && el.tagName === 'INPUT' && el.type === 'text'; }
+const estToucheTir = (e) => (e.key && e.key.toLowerCase() === 'd'); // « d » ou « D », AZERTY comme QWERTY
 addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && (jeu.mode === 'solo' || jeu.mode === 'duo')) { retourMenu(); return; }
+  if (estToucheTir(e)) {
+    if (enSaisie() || (jeu.mode !== 'solo' && jeu.mode !== 'duo')) return;
+    e.preventDefault();
+    if (!e.repeat) jeu.demandeTir = true;   // un appui = un tir (pas de répétition automatique)
+    return;
+  }
   const k = CORRESPONDANCE[e.code];
   if (!k || enSaisie()) return;
   e.preventDefault();
@@ -1180,7 +1622,7 @@ addEventListener('keyup', (e) => {
 addEventListener('blur', () => { for (const k in touches) touches[k] = false; });
 
 // --- Boutons ---
-$('btn-creer').onclick = () => { lirePseudo(); creerPartie(); };
+$('btn-creer').onclick = () => { lirePseudo(); utiliserCircuit(circuitChoisi); creerPartie(); };
 $('btn-rejoindre').onclick = () => {
   const code = $('champ-code').value.trim().toUpperCase();
   if (!/^[A-Z]{4}$/.test(code)) { afficherMenu('Le code doit contenir 4 lettres.'); $('champ-code').focus(); return; }
@@ -1217,8 +1659,11 @@ addEventListener('resize', redimensionner);
 // --- Démarrage ---
 (function init() {
   try { $('champ-pseudo').value = localStorage.getItem('motos-lumiere-pseudo') || ''; } catch (e) {}
+  try { const c = localStorage.getItem('motos-lumiere-circuit'); if (CIRCUITS_PRETS[c]) circuitChoisi = c; } catch (e) {}
   if (params.get('pseudo')) $('champ-pseudo').value = params.get('pseudo');
+  if (CIRCUITS_PRETS[params.get('circuit')]) circuitChoisi = params.get('circuit');
   if (params.has('lag')) { $('chk-latence').checked = true; }
+  construireSelecteurCircuits();
   const code = (params.get('partie') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
   if (code.length === 4) {
     $('champ-code').value = code;
@@ -1238,7 +1683,7 @@ addEventListener('resize', redimensionner);
 })();
 
 // Accès de débogage depuis la console
-window.__jeu = { jeu, Reseau, touches, Circuit };
+window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, tirer: () => { jeu.demandeTir = true; } };
 </script>
 </body>
 </html>
