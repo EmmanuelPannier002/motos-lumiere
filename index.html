@@ -370,6 +370,8 @@ const CIRCUITS = [
     id: 'neon', nom: 'Néon City',
     largeur: 160, couleurBord: '#c9b8ff', halo: '150, 110, 255',
     lissage: true,
+    style: 'ville',            // décor : ville futuriste de nuit
+    graine: 20240315, teinteMini: 'rgba(14, 8, 36, 0.82)',
     points: [
       [700, 1700], [1500, 1700], [2300, 1700],            // grande ligne droite (départ)
       [2750, 1600], [2900, 1300],                         // grand virage
@@ -390,6 +392,8 @@ const CIRCUITS = [
     id: 'coeur', nom: 'Cœur',
     largeur: 150, couleurBord: '#ff5c9a', halo: '255, 40, 110',
     lissage: false,
+    style: 'coeurs',           // décor : un monde entièrement fait de cœurs
+    graine: 14021402, teinteMini: 'rgba(52, 10, 40, 0.82)',
     points: genererCoeur(),
     depart: { x: -842, y: 664, angle: -2.55 },          // côté gauche, portion presque droite
     boites: [
@@ -474,12 +478,11 @@ function construireCircuit(def) {
   const c = { id: def.id, nom: def.nom, sousTitre: def.sousTitre || '', style: def.style || 'neon',
     largeur: def.largeur, couleurBord: def.couleurBord, halo: def.halo,
     N, xs, ys, lon, cum, L, chemin, minX: minX - m, minY: minY - m, maxX: maxX + m, maxY: maxY + m, boites: [],
-    decor: null, fond: null };
+    graine: def.graine || 0, teinteMini: def.teinteMini || null, decor: null, fond: null };
   c.boites = def.boites.map((b) => {
     const p = pointSur(c, b.s * L);
     return { x: p.x + Math.sin(p.a) * b.lat, y: p.y - Math.cos(p.a) * b.lat };
   });
-  if (c.style === 'tigre') construireDecor(c, def.graine);
   return c;
 }
 
@@ -504,8 +507,20 @@ let Circuit = CIRCUITS_PRETS[CIRCUITS[0].id];   // circuit de la course en cours
 function utiliserCircuit(id) {
   Circuit = CIRCUITS_PRETS[id] || CIRCUITS_PRETS[CIRCUITS[0].id];
   jeu.circuitId = Circuit.id;
-  if (Circuit.decor && !Circuit.fond) construireFond(Circuit);   // dessiné une seule fois
+  preparerDecor(Circuit);
   construireMiniCarte();
+}
+
+// Décor du circuit : généré (graine fixe) puis dessiné UNE fois dans un canvas hors écran.
+// On libère le fond des autres circuits pour ne pas garder plusieurs grandes images en mémoire.
+function preparerDecor(c) {
+  if (!c.decor) {
+    if (c.style === 'tigre') construireDecor(c, c.graine);
+    else if (c.style === 'ville') construireDecorVille(c, c.graine);
+    else if (c.style === 'coeurs') construireDecorCoeurs(c, c.graine);
+  }
+  for (const autre of Object.values(CIRCUITS_PRETS)) if (autre !== c) autre.fond = null;
+  if (c.decor && !c.fond) construireFond(c);
 }
 
 const pointA = (s) => pointSur(Circuit, s);
@@ -626,7 +641,7 @@ function construireDecor(c, graine) {
     etapes.push({ t0: t, t1: t + pause, x0: gx, y0: gy, x1: gx, y1: gy, dir, marche: false });
     t += pause;
   }
-  c.decor = { zone, tigres, arbres, herbes, ganesh: { depart, etapes, total: t } };
+  c.decor = { sol: COULEUR_SOL_JUNGLE, zone, tigres, arbres, herbes, ganesh: { depart, etapes, total: t } };
 }
 
 // Position de Ganesh à un instant de la course (ms) : même résultat sur les deux écrans.
@@ -641,7 +656,7 @@ function positionGanesh(c, tc) {
   return { x: e.x0 + (e.x1 - e.x0) * f, y: e.y0 + (e.y1 - e.y0) * f, dir: e.dir, marche: e.marche };
 }
 
-// --- Fond fixe (sol, herbe, piste tigrée, arbres) dessiné UNE fois dans un canvas hors écran ---
+// --- Fond fixe (sol, décor immobile, piste) dessiné UNE fois dans un canvas hors écran ---
 function construireFond(c) {
   const z = c.decor.zone, w = z.x1 - z.x0, h = z.y1 - z.y0;
   const S = Math.min(1, 4400 / Math.max(w, h));
@@ -649,7 +664,15 @@ function construireFond(c) {
   cv.width = Math.ceil(w * S); cv.height = Math.ceil(h * S);
   const g = cv.getContext('2d');
   g.scale(S, S); g.translate(-z.x0, -z.y0);
-  const rnd = aleaGraine(c.graine ? c.graine + 7 : 7);
+  if (c.style === 'ville') peindreFondVille(g, c, z, w, h);
+  else if (c.style === 'coeurs') peindreFondCoeurs(g, c, z, w, h);
+  else peindreFondTigre(g, c, z, w, h);
+  c.fond = { canvas: cv, x0: z.x0, y0: z.y0, w, h, S };
+  return c.fond;
+}
+
+function peindreFondTigre(g, c, z, w, h) {
+  const rnd = aleaGraine(7);
 
   // Sol de jungle avec des taches de lumière et d'ombre
   g.fillStyle = COULEUR_SOL_JUNGLE; g.fillRect(z.x0, z.y0, w, h);
@@ -662,8 +685,6 @@ function construireFond(c) {
   dessinerPisteTigre(g, c, rnd);
   const arbres = [...c.decor.arbres].sort((a, b) => a.r - b.r);   // les grands banians par-dessus
   for (const a of arbres) dessinerArbre(g, a);
-  c.fond = { canvas: cv, x0: z.x0, y0: z.y0, w, h, S };
-  return c.fond;
 }
 
 function dessinerHerbe(g, hb) {
@@ -892,6 +913,765 @@ function dessinerGanesh(g, pos, t, eclat = 0) {
   g.strokeStyle = '#fffaf0'; g.lineWidth = 1.6;
   g.beginPath(); g.moveTo(-3, -15.5); g.lineTo(-4.5, -12.5); g.stroke();
   g.restore();
+}
+
+/* =====================================================================
+   2 ter. DÉCORS « VILLE » (Néon City) ET « CŒURS » (Cœur)
+   Même principe que la jungle : tout est placé avec une graine fixe (identique
+   sur les deux écrans), le décor immobile est dessiné une seule fois dans un
+   canvas hors écran, et les animations ne dépendent que de l'horloge de course.
+   Rien n'est jamais placé sur la piste (carte des distances à la piste).
+   ===================================================================== */
+
+// Carte des distances à la ligne centrale (grille de 20 px) : permet de placer vite des
+// milliers d'éléments. La valeur renvoyée est volontairement un peu sous-estimée (prudente).
+function champDistances(c, zone, pas = 20) {
+  const nx = Math.ceil((zone.x1 - zone.x0) / pas) + 1, ny = Math.ceil((zone.y1 - zone.y0) / pas) + 1;
+  const d = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) d[j * nx + i] = projeterSur(c, zone.x0 + i * pas, zone.y0 + j * pas).dist;
+  const prudence = pas * 0.75;
+  return (x, y) => {
+    const i = Math.round((x - zone.x0) / pas), j = Math.round((y - zone.y0) / pas);
+    if (i < 0 || j < 0 || i >= nx || j >= ny) return 1e9;     // hors de la zone décorée : loin de la piste
+    return d[j * nx + i] - prudence;
+  };
+}
+// Vérifie qu'un rectangle / un segment reste à plus de « marge » px du bord de la piste
+function rectHorsPiste(dist, demi, x, y, w, h, marge) {
+  const nx = Math.max(1, Math.ceil(w / 15)), ny = Math.max(1, Math.ceil(h / 15));
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) if (dist(x + w * i / nx, y + h * j / ny) < demi + marge) return false;
+  return true;
+}
+function segmentHorsPiste(dist, demi, x1, y1, x2, y2, marge) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 15));
+  for (let k = 0; k <= n; k++) if (dist(x1 + (x2 - x1) * k / n, y1 + (y2 - y1) * k / n) < demi + marge) return false;
+  return true;
+}
+// Nombre pseudo-aléatoire entier → [0, 1[ (identique sur toutes les machines, pas de Math.sin)
+function hashEntier(n) {
+  n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15;
+  return (n >>> 0) / 4294967296;
+}
+const modulo = (a, b) => ((a % b) + b) % b;
+const dansVue = (vue, x, y, m) => x > vue.x0 - m && x < vue.x1 + m && y > vue.y0 - m && y < vue.y1 + m;
+
+// Piste « néon » classique (asphalte sombre, halo, bord lumineux, pointillés)
+function peindrePisteNeon(g, c, surface) {
+  const ch = c.chemin, W = c.largeur;
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.strokeStyle = `rgba(${c.halo}, 0.10)`; g.lineWidth = W + 52; g.stroke(ch);
+  g.strokeStyle = `rgba(${c.halo}, 0.25)`; g.lineWidth = W + 18; g.stroke(ch);
+  g.strokeStyle = c.couleurBord;            g.lineWidth = W + 5;  g.stroke(ch);
+  g.strokeStyle = surface;                  g.lineWidth = W;      g.stroke(ch);
+  g.setLineDash([30, 40]);
+  g.strokeStyle = 'rgba(255, 255, 255, 0.07)'; g.lineWidth = 3; g.stroke(ch);
+  g.setLineDash([]);
+}
+
+/* ---------------------------- NÉON CITY ---------------------------- */
+
+const VILLE = {
+  MARGE: 600,          // largeur de ville dessinée autour de la piste (px)
+  PAS: 300,            // un pâté de maisons + une rue
+  RUE: 38,             // largeur des rues
+  PERSPECTIVE: 0.14,   // décalage du toit par px de hauteur (impression de hauteur)
+  NB_VOITURES: 130,
+  NB_VOLANTS: 6,
+  SOL: '#05060f',
+};
+const ENSEIGNES = ['HÔTEL', 'RAMEN', 'OUVERT 24/24', 'ARCADE', 'KARAOKÉ', 'CYBER CAFÉ', 'SUSHI', 'CINÉMA',
+  'PHARMACIE', 'BAR', 'DISCO', 'LAVERIE', 'NOUILLES', 'GARAGE', 'BOULANGERIE', 'MOTEL'];
+const COULEURS_NEON = ['#ff4fa3', '#22f0ff', '#b46bff', '#ffc93d'];   // rose, cyan, violet, jaune (≠ boîtes)
+const POLICE_ENSEIGNE = '"Segoe UI", system-ui, -apple-system, sans-serif';
+
+function construireDecorVille(c, graine) {
+  const rnd = aleaGraine(graine), demi = c.largeur / 2, P = VILLE.PAS, R = VILLE.RUE;
+  const zone = {
+    x0: Math.floor((c.minX - VILLE.MARGE) / P) * P, y0: Math.floor((c.minY - VILLE.MARGE) / P) * P,
+    x1: Math.ceil((c.maxX + VILLE.MARGE) / P) * P, y1: Math.ceil((c.maxY + VILLE.MARGE) / P) * P,
+  };
+  const dist = champDistances(c, zone);
+  const mesure = document.createElement('canvas').getContext('2d');
+
+  // Gratte-ciel : chaque pâté de maisons est découpé en 1, 2 ou 4 parcelles
+  const batiments = [], sols = [];
+  // Essaie de construire un immeuble sur une parcelle ; sinon des immeubles plus petits et plus bas ;
+  // sinon un aménagement au sol (parc, place ou parking), lui aussi hors de la piste.
+  const construire = (x, y, w, h, hgt, r1, g2, teinte, niveau) => {
+    if (w < 34 || h < 34) return;
+    const o = hgt * VILLE.PERSPECTIVE, ombre = hgt * 0.32;
+    if (rectHorsPiste(dist, demi, x - o - 4, y - o - 4, w + o + ombre + 8, h + o + ombre + 8, 46)) {
+      const type = r1 < 0.26 ? 'antenne' : r1 < 0.33 && w > 74 && h > 74 ? 'heliport' : r1 < 0.6 ? 'clim' : r1 < 0.74 ? 'terrasse' : 'simple';
+      batiments.push({ x, y, w, h, hgt, o, type, graine: g2, teinte });
+      return;
+    }
+    if (niveau === 0 && w >= 80 && h >= 80) {
+      const r = aleaGraine(g2);
+      const w2 = w / 2 - 5, h2 = h / 2 - 5;
+      for (const [dx, dy] of [[0, 0], [w2 + 10, 0], [0, h2 + 10], [w2 + 10, h2 + 10]])
+        construire(x + dx, y + dy, w2, h2, 16 + r() * 34, r(), Math.floor(r() * 1e9), r(), 1);
+      return;
+    }
+    if (rectHorsPiste(dist, demi, x, y, w, h, 16)) sols.push({ x, y, w, h, type: r1 < 0.45 ? 'parc' : r1 < 0.7 ? 'place' : 'parking', graine: g2 });
+  };
+  for (let by = zone.y0; by < zone.y1; by += P) for (let bx = zone.x0; bx < zone.x1; bx += P) {
+    const ix = bx + R / 2, iy = by + R / 2, T = P - R;
+    const de = rnd();
+    const lots = de < 0.22 ? [[0, 0, 1, 1]] : de < 0.5 ? [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]]
+      : de < 0.72 ? [[0, 0, 1, 0.5], [0, 0.5, 1, 0.5]] : [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]];
+    for (const [fx, fy, fw, fh] of lots) {
+      const m1 = 8 + rnd() * 16, m2 = 8 + rnd() * 16, m3 = 8 + rnd() * 16, m4 = 8 + rnd() * 16;
+      const tres = rnd() < 0.24;
+      const hgt = tres ? 120 + rnd() * 100 : 18 + rnd() * 80;
+      const r1 = rnd(), g2 = Math.floor(rnd() * 1e9), teinte = rnd();
+      // Le bâtiment, son toit décalé et son ombre portée restent loin de la piste
+      construire(ix + fx * T + m1, iy + fy * T + m2, fw * T - m1 - m3, fh * T - m2 - m4, hgt, r1, g2, teinte, 0);
+    }
+  }
+
+  // Fenêtres (sur les façades visibles grâce à la perspective), balises, enseignes
+  const fenetres = [], fenetresAnimees = [], balises = [], enseignes = [];
+  let idFen = 0;
+  for (const b of batiments) {
+    const r = aleaGraine(b.graine);
+    const coulFen = r() < 0.5 ? '#ffe9bf' : r() < 0.5 ? '#bff4ff' : '#ffc6ea';
+    const ajouter = (x, y) => {
+      const t = r();
+      if (t < 0.13) fenetresAnimees.push({ x, y, c: coulFen, p: 2500 + r() * 9000, id: idFen++ });
+      else fenetres.push({ x, y, allumee: t < 0.55, c: coulFen });
+    };
+    const rangs = Math.max(1, Math.floor(b.o / 6));
+    for (let k = 0; k < rangs; k++) {
+      const v = (k + 0.5) / rangs;
+      for (let u = 5; u < b.w - 3; u += 7) ajouter(b.x + u - v * b.o, b.y + b.h - v * b.o);      // façade du bas
+      for (let u = 5; u < b.h - 3; u += 7) ajouter(b.x + b.w - v * b.o, b.y + u - v * b.o);      // façade de droite
+    }
+    const tx = b.x - b.o, ty = b.y - b.o;    // coin du toit
+    if (b.type === 'antenne') {
+      const n = 1 + Math.floor(r() * 3);
+      b.antennes = [];
+      for (let k = 0; k < n; k++) {
+        const ax = tx + 10 + r() * (b.w - 20), ay = ty + 10 + r() * (b.h - 20);
+        b.antennes.push([ax, ay]);
+        balises.push({ x: ax, y: ay, ph: r() * 2000, id: balises.length });
+      }
+    }
+    // Enseigne lumineuse sur le toit (texte en français), un bâtiment sur deux environ
+    if (b.type !== 'heliport' && r() < 0.5) {
+      const texte = ENSEIGNES[Math.floor(r() * ENSEIGNES.length)], coul = COULEURS_NEON[Math.floor(r() * COULEURS_NEON.length)];
+      const verticale = b.h > b.w * 1.3;
+      const place = (verticale ? b.h : b.w) - 14, epais = (verticale ? b.w : b.h) - 14;
+      let fs = 20;
+      mesure.font = `800 ${fs}px ${POLICE_ENSEIGNE}`;
+      while (fs > 9 && (mesure.measureText(texte).width + 14 > place || fs + 10 > epais)) { fs--; mesure.font = `800 ${fs}px ${POLICE_ENSEIGNE}`; }
+      if (fs > 9) {
+        enseignes.push({ x: tx + b.w / 2, y: ty + b.h / 2, rot: verticale ? -Math.PI / 2 : 0, texte, coul, fs,
+          lt: mesure.measureText(texte).width + 14, ht: fs + 10, ph: r() * 5000, id: enseignes.length });
+      }
+    }
+  }
+
+  // Petites voitures dans les rues : des voies le long des rues, coupées là où elles passeraient sous la piste
+  const voies = [];
+  const ajouterVoies = (verticale, coord) => {
+    for (const [dec, sens] of [[-8, 1], [8, -1]]) {
+      const L0 = verticale ? zone.y0 : zone.x0, L1 = verticale ? zone.y1 : zone.x1;
+      let debut = null;
+      for (let s = L0; s <= L1; s += 20) {
+        const x = verticale ? coord + dec : s, y = verticale ? s : coord + dec;
+        const ok = s < L1 && dist(x, y) > demi + 40;
+        if (ok && debut === null) debut = s;
+        if (!ok && debut !== null) {
+          const fin = s - 20, long = fin - debut;
+          if (long >= 220) {
+            const depart = sens > 0 ? debut : fin;
+            voies.push(verticale ? { x: coord + dec, y: depart, dx: 0, dy: sens, long } : { x: depart, y: coord + dec, dx: sens, dy: 0, long });
+          }
+          debut = null;
+        }
+      }
+    }
+  };
+  for (let x = zone.x0; x <= zone.x1; x += P) ajouterVoies(true, x);
+  for (let y = zone.y0; y <= zone.y1; y += P) ajouterVoies(false, y);
+  const total = voies.reduce((t, v) => t + v.long, 0);
+  const voitures = [];
+  const COULEURS_VOITURES = ['#2b2f55', '#3a1f4d', '#1e3b4f', '#4a2033', '#2e2e3a', '#d8dbe8'];
+  for (let i = 0; i < VILLE.NB_VOITURES && voies.length; i++) {
+    let t = rnd() * total, k = 0;
+    while (k < voies.length - 1 && t > voies[k].long) { t -= voies[k].long; k++; }
+    voitures.push({ v: k, vit: 70 + rnd() * 90, ph: rnd() * voies[k].long, coul: COULEURS_VOITURES[Math.floor(rnd() * COULEURS_VOITURES.length)],
+      long: 14 + rnd() * 6, taxi: rnd() < 0.12 });
+  }
+
+  // Véhicules volants : trajets rectilignes qui ne survolent jamais la piste (ombre comprise)
+  const volants = [];
+  for (let essai = 0; essai < 4000 && volants.length < VILLE.NB_VOLANTS; essai++) {
+    const x = zone.x0 + rnd() * (zone.x1 - zone.x0), y = zone.y0 + rnd() * (zone.y1 - zone.y0);
+    const a = rnd() * Math.PI * 2, L = 700 + rnd() * 1300, vit = 150 + rnd() * 90, attente = 5000 + rnd() * 12000, ph = rnd() * 30000;
+    const coul = COULEURS_NEON[Math.floor(rnd() * 3)];
+    const x2 = x + Math.cos(a) * L, y2 = y + Math.sin(a) * L;
+    if (x2 < zone.x0 || x2 > zone.x1 || y2 < zone.y0 || y2 > zone.y1) continue;
+    if (!segmentHorsPiste(dist, demi, x, y, x2, y2, 60) || !segmentHorsPiste(dist, demi, x + 34, y + 46, x2 + 34, y2 + 46, 40)) continue;
+    volants.push({ x, y, a, L, vit, attente, ph, coul });
+  }
+
+  c.decor = { sol: VILLE.SOL, zone, batiments, sols, fenetres, fenetresAnimees, balises, enseignes, voies, voitures, volants };
+}
+
+// Enseigne prête à l'emploi (allumée, avec son halo), dessinée une fois dans un petit canvas
+function spriteEnseigne(e, allumee) {
+  const Q = 2, marge = 14, cv = document.createElement('canvas');
+  cv.width = Math.ceil((e.lt + 2 * marge) * Q); cv.height = Math.ceil((e.ht + 2 * marge) * Q);
+  const g = cv.getContext('2d');
+  g.scale(Q, Q); g.translate(marge + e.lt / 2, marge + e.ht / 2);
+  g.fillStyle = 'rgba(8, 4, 18, 0.92)';
+  g.beginPath(); g.roundRect(-e.lt / 2, -e.ht / 2, e.lt, e.ht, 4); g.fill();
+  g.strokeStyle = e.coul; g.lineWidth = 1.6; g.globalAlpha = allumee ? 1 : 0.3;
+  if (allumee) { g.shadowColor = e.coul; g.shadowBlur = 10; }
+  g.stroke();
+  g.font = `800 ${e.fs}px ${POLICE_ENSEIGNE}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = allumee ? '#fff' : e.coul;
+  if (allumee) { g.shadowBlur = 12; g.fillText(e.texte, 0, 1); g.shadowBlur = 4; }
+  g.fillText(e.texte, 0, 1);
+  return { canvas: cv, w: e.lt + 2 * marge, h: e.ht + 2 * marge };
+}
+
+function peindreFondVille(g, c, z, w, h) {
+  const d = c.decor, rnd = aleaGraine(c.graine + 11), P = VILLE.PAS, R = VILLE.RUE;
+  g.fillStyle = VILLE.SOL; g.fillRect(z.x0, z.y0, w, h);
+
+  // Rues et avenues : asphalte, lignes centrales lumineuses, passages piétons
+  g.fillStyle = '#0c0e22';
+  for (let x = z.x0; x <= z.x1; x += P) g.fillRect(x - R / 2, z.y0, R, h);
+  for (let y = z.y0; y <= z.y1; y += P) g.fillRect(z.x0, y - R / 2, w, R);
+  g.setLineDash([16, 18]); g.lineWidth = 1.6; g.strokeStyle = 'rgba(80, 230, 255, 0.35)';
+  g.beginPath();
+  for (let x = z.x0; x <= z.x1; x += P) { g.moveTo(x, z.y0); g.lineTo(x, z.y1); }
+  for (let y = z.y0; y <= z.y1; y += P) { g.moveTo(z.x0, y); g.lineTo(z.x1, y); }
+  g.stroke(); g.setLineDash([]);
+  g.strokeStyle = 'rgba(180, 120, 255, 0.18)'; g.lineWidth = 1;
+  g.beginPath();
+  for (let x = z.x0; x <= z.x1; x += P) for (const e of [-R / 2 + 2, R / 2 - 2]) { g.moveTo(x + e, z.y0); g.lineTo(x + e, z.y1); }
+  for (let y = z.y0; y <= z.y1; y += P) for (const e of [-R / 2 + 2, R / 2 - 2]) { g.moveTo(z.x0, y + e); g.lineTo(z.x1, y + e); }
+  g.stroke();
+  for (let y = z.y0; y <= z.y1; y += P) for (let x = z.x0; x <= z.x1; x += P) {
+    g.fillStyle = '#0c0e22'; g.fillRect(x - R / 2, y - R / 2, R, R);              // carrefour
+    g.fillStyle = 'rgba(220, 230, 255, 0.16)';
+    for (let k = -R / 2 + 4; k < R / 2 - 3; k += 6) {
+      g.fillRect(x + k, y - R / 2 - 9, 3, 7); g.fillRect(x + k, y + R / 2 + 2, 3, 7);
+      g.fillRect(x - R / 2 - 9, y + k, 7, 3); g.fillRect(x + R / 2 + 2, y + k, 7, 3);
+    }
+  }
+  // Lampadaires aux carrefours (halo chaud ou froid)
+  for (let y = z.y0; y <= z.y1; y += P) for (let x = z.x0; x <= z.x1; x += P) {
+    for (const [ex, ey] of [[-1, -1], [1, 1]]) {
+      const lx = x + ex * (R / 2 + 5), ly = y + ey * (R / 2 + 5), froid = rnd() < 0.5;
+      const gr = g.createRadialGradient(lx, ly, 0, lx, ly, 46);
+      gr.addColorStop(0, froid ? 'rgba(120, 220, 255, 0.22)' : 'rgba(255, 190, 120, 0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(lx, ly, 46, 0, Math.PI * 2); g.fill();
+      g.fillStyle = froid ? '#c8f4ff' : '#ffe0b8'; g.beginPath(); g.arc(lx, ly, 2.2, 0, Math.PI * 2); g.fill();
+    }
+  }
+
+  // Aménagements au sol : parcs, places, parkings
+  for (const s of d.sols) dessinerSolVille(g, s);
+  // Ombres portées puis immeubles (du plus bas au plus haut)
+  const bats = [...d.batiments].sort((a, b) => a.hgt - b.hgt);
+  g.fillStyle = 'rgba(0, 0, 0, 0.45)';
+  for (const b of bats) {
+    const s = b.hgt * 0.32;
+    g.beginPath();
+    g.moveTo(b.x + b.w, b.y); g.lineTo(b.x + b.w + s, b.y + s); g.lineTo(b.x + b.w + s, b.y + b.h + s);
+    g.lineTo(b.x + s, b.y + b.h + s); g.lineTo(b.x, b.y + b.h); g.lineTo(b.x + b.w, b.y + b.h); g.closePath(); g.fill();
+  }
+  for (const b of bats) dessinerImmeuble(g, b);
+  for (const f of d.fenetres) { g.fillStyle = f.allumee ? f.c : '#161a36'; g.globalAlpha = f.allumee ? 0.85 : 1; g.fillRect(f.x - 1.5, f.y - 1.5, 3, 3); }
+  g.globalAlpha = 1;
+  g.fillStyle = '#161a36';
+  for (const f of d.fenetresAnimees) g.fillRect(f.x - 1.5, f.y - 1.5, 3, 3);   // éteintes par défaut
+  // Enseignes : version éteinte dans le fond, la version allumée clignote par-dessus
+  for (const e of d.enseignes) {
+    e.sprite = spriteEnseigne(e, true);
+    const off = spriteEnseigne(e, false);
+    g.save(); g.translate(e.x, e.y); g.rotate(e.rot); g.drawImage(off.canvas, -off.w / 2, -off.h / 2, off.w, off.h); g.restore();
+  }
+  // Brume nocturne : grands halos colorés très légers
+  for (let i = 0; i < 40; i++) {
+    const x = z.x0 + rnd() * w, y = z.y0 + rnd() * h, r = 220 + rnd() * 380;
+    const coul = ['255, 60, 170', '60, 200, 255', '150, 90, 255'][Math.floor(rnd() * 3)];
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${coul}, 0.07)`); gr.addColorStop(1, `rgba(${coul}, 0)`);
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  peindrePisteNeon(g, c, '#0a0d1c');
+}
+
+// Parc (arbres et allées), place (dallage et fontaine) ou parking (places et voitures garées)
+function dessinerSolVille(g, s) {
+  const r = aleaGraine(s.graine ^ 0x2c1b);
+  const { x, y, w, h } = s;
+  if (s.type === 'parc') {
+    g.fillStyle = '#0c2418'; g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(120, 255, 190, 0.10)'; g.lineWidth = 6;
+    g.beginPath(); g.moveTo(x, y + h * r()); g.quadraticCurveTo(x + w / 2, y + h * r(), x + w, y + h * r()); g.stroke();
+    for (let k = 0; k < (w * h) / 900; k++) {
+      const tx = x + 8 + r() * (w - 16), ty = y + 8 + r() * (h - 16), tr = 5 + r() * 7;
+      g.fillStyle = 'rgba(0, 0, 0, 0.35)'; g.beginPath(); g.arc(tx + 3, ty + 3, tr, 0, Math.PI * 2); g.fill();
+      g.fillStyle = r() < 0.5 ? '#16523a' : '#1f6a4a'; g.beginPath(); g.arc(tx, ty, tr, 0, Math.PI * 2); g.fill();
+    }
+  } else if (s.type === 'place') {
+    g.fillStyle = '#171a33'; g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(160, 170, 230, 0.12)'; g.lineWidth = 1;
+    g.beginPath();
+    for (let k = x + 12; k < x + w; k += 12) { g.moveTo(k, y); g.lineTo(k, y + h); }
+    for (let k = y + 12; k < y + h; k += 12) { g.moveTo(x, k); g.lineTo(x + w, k); }
+    g.stroke();
+    // Bassin octogonal sombre avec des jets d'eau (rien qui ressemble à un projectile)
+    const cx = x + w / 2, cy = y + h / 2, rr = Math.max(10, Math.min(w, h) * 0.22);
+    g.beginPath();
+    for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    g.closePath();
+    g.fillStyle = '#123a5c'; g.fill();
+    g.strokeStyle = 'rgba(150, 170, 230, 0.5)'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = 'rgba(140, 220, 255, 0.45)'; g.lineWidth = 1.2;
+    g.beginPath();
+    for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * rr * 0.6, cy + Math.sin(a) * rr * 0.6); }
+    g.stroke();
+  } else {
+    g.fillStyle = '#10122a'; g.fillRect(x, y, w, h);
+    g.strokeStyle = 'rgba(220, 225, 255, 0.22)'; g.lineWidth = 1;
+    const COUL = ['#2b2f55', '#3a1f4d', '#1e3b4f', '#4a2033', '#d8dbe8', '#2e2e3a'];
+    for (let ry = y + 6; ry + 22 < y + h; ry += 30) for (let rx = x + 6; rx + 12 < x + w; rx += 14) {
+      g.strokeRect(rx, ry, 12, 22);
+      if (r() < 0.55) { g.fillStyle = COUL[Math.floor(r() * COUL.length)]; g.fillRect(rx + 2.5, ry + 3, 7, 16); g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(rx + 3.5, ry + 7, 5, 8); }
+    }
+  }
+}
+
+// Immeuble vu de dessus : toit décalé (hauteur), deux façades visibles, détails du toit
+function dessinerImmeuble(g, b) {
+  const r = aleaGraine(b.graine ^ 0x5bd1);
+  const { x, y, w, h, o } = b, tx = x - o, ty = y - o;
+  const l = 13 + Math.floor(b.teinte * 14), hue = b.teinte < 0.2 ? 195 + b.teinte * 60 : 240 + b.teinte * 55;
+  const toit = `hsl(${hue}, 28%, ${l}%)`, facade = `hsl(${hue}, 32%, ${l - 5}%)`, facade2 = `hsl(${hue}, 34%, ${l - 8}%)`;
+  // Façade du bas et façade de droite
+  g.fillStyle = facade;
+  g.beginPath(); g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.lineTo(tx + w, ty + h); g.lineTo(tx, ty + h); g.closePath(); g.fill();
+  g.fillStyle = facade2;
+  g.beginPath(); g.moveTo(x + w, y); g.lineTo(x + w, y + h); g.lineTo(tx + w, ty + h); g.lineTo(tx + w, ty); g.closePath(); g.fill();
+  // Toit
+  g.fillStyle = toit; g.fillRect(tx, ty, w, h);
+  g.strokeStyle = 'rgba(170, 150, 255, 0.28)'; g.lineWidth = 1.2; g.strokeRect(tx + 0.6, ty + 0.6, w - 1.2, h - 1.2);
+  g.strokeStyle = 'rgba(0, 0, 0, 0.35)'; g.strokeRect(tx + 4, ty + 4, w - 8, h - 8);
+  if (b.type === 'heliport') {
+    const cx = tx + w / 2, cy = ty + h / 2, rr = Math.min(w, h) * 0.36;
+    g.fillStyle = '#1d2038'; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(230, 235, 255, 0.55)'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rr - 3, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = 'rgba(230, 235, 255, 0.7)'; const k = rr * 0.42;
+    g.fillRect(cx - k, cy - k, k * 0.32, 2 * k); g.fillRect(cx + k * 0.68, cy - k, k * 0.32, 2 * k); g.fillRect(cx - k, cy - k * 0.14, 2 * k, k * 0.28);
+    g.fillStyle = '#7ef7ff';
+    for (let a = 0; a < 8; a++) { g.beginPath(); g.arc(cx + Math.cos(a * Math.PI / 4) * (rr + 4), cy + Math.sin(a * Math.PI / 4) * (rr + 4), 1.4, 0, Math.PI * 2); g.fill(); }
+  } else if (b.type === 'clim') {
+    const n = 2 + Math.floor(r() * 5);
+    for (let k = 0; k < n; k++) {
+      const cx = tx + 8 + r() * (w - 26), cy = ty + 8 + r() * (h - 26);
+      g.fillStyle = '#3a3f5e'; g.fillRect(cx, cy, 14, 14);
+      g.strokeStyle = '#555b80'; g.lineWidth = 1; g.beginPath(); g.arc(cx + 7, cy + 7, 4.5, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(cx + 2.5, cy + 7); g.lineTo(cx + 11.5, cy + 7); g.moveTo(cx + 7, cy + 2.5); g.lineTo(cx + 7, cy + 11.5); g.stroke();
+    }
+  } else if (b.type === 'terrasse') {
+    g.fillStyle = '#123321'; g.fillRect(tx + 6, ty + 6, w - 12, h - 12);
+    for (let k = 0; k < 10; k++) { g.fillStyle = r() < 0.5 ? '#1f5a35' : '#2c7046'; g.beginPath(); g.arc(tx + 10 + r() * (w - 20), ty + 10 + r() * (h - 20), 3 + r() * 4, 0, Math.PI * 2); g.fill(); }
+    if (w > 50 && h > 40) {
+      const pw = Math.min(30, w * 0.4), ph = Math.min(18, h * 0.3), px = tx + w - pw - 10, py = ty + 10;
+      g.fillStyle = '#2bd2ff'; g.globalAlpha = 0.75; g.fillRect(px, py, pw, ph); g.globalAlpha = 1;
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1; g.strokeRect(px, py, pw, ph);
+    }
+  } else if (b.type === 'antenne') {
+    for (const [ax, ay] of b.antennes) {
+      g.strokeStyle = '#8890b8'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(ax - 6, ay + 4); g.lineTo(ax, ay); g.lineTo(ax + 6, ay + 4); g.moveTo(ax, ay); g.lineTo(ax, ay + 9); g.stroke();
+      g.fillStyle = '#2a2e48'; g.beginPath(); g.arc(ax, ay + 9, 3, 0, Math.PI * 2); g.fill();
+    }
+  } else {
+    for (let k = 0; k < 3; k++) { g.fillStyle = '#2a2e4a'; g.fillRect(tx + 6 + r() * (w - 18), ty + 6 + r() * (h - 18), 8, 6); }
+  }
+}
+
+function dessinerVilleAnimee(now, vue) {
+  const tc = now - jeu.departA, d = Circuit.decor, g = ctx, ti = Math.floor(tc);
+  // Fenêtres qui s'allument et s'éteignent de temps en temps
+  for (const f of d.fenetresAnimees) {
+    if (!dansVue(vue, f.x, f.y, 4)) continue;
+    const cycle = Math.floor(modulo(tc, 1e9) / f.p);
+    if (hashEntier(cycle * 7919 + f.id * 104729) < 0.55) { g.fillStyle = f.c; g.fillRect(f.x - 1.5, f.y - 1.5, 3, 3); }
+  }
+  // Balises rouges des antennes
+  g.fillStyle = '#ff3b5c';
+  for (const b of d.balises) {
+    if (!dansVue(vue, b.x, b.y, 10) || modulo(tc + b.ph, 1600) > 450) continue;
+    g.globalAlpha = 0.9; g.beginPath(); g.arc(b.x, b.y, 2.4, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 0.25; g.beginPath(); g.arc(b.x, b.y, 7, 0, Math.PI * 2); g.fill();
+  }
+  g.globalAlpha = 1;
+  // Enseignes au néon qui clignotent doucement (parfois un petit grésillement)
+  for (const e of d.enseignes) {
+    if (!e.sprite || !dansVue(vue, e.x, e.y, 120)) continue;
+    let a = 0.72 + 0.28 * Math.sin((tc + e.ph) / 650);
+    if (hashEntier(Math.floor(modulo(tc, 1e9) / 140) * 31 + e.id * 7717) < 0.03) a = 0.12;
+    g.save(); g.globalAlpha = a; g.translate(e.x, e.y); g.rotate(e.rot);
+    g.drawImage(e.sprite.canvas, -e.sprite.w / 2, -e.sprite.h / 2, e.sprite.w, e.sprite.h);
+    g.restore();
+  }
+  // Voitures dans les rues
+  for (const v of d.voitures) {
+    const voie = d.voies[v.v], s = modulo(v.ph + v.vit * tc / 1000, voie.long);
+    const x = voie.x + voie.dx * s, y = voie.y + voie.dy * s;
+    if (!dansVue(vue, x, y, 40)) continue;
+    g.save();
+    g.globalAlpha = Math.min(1, s / 30, (voie.long - s) / 30);
+    g.translate(x, y); g.rotate(Math.atan2(voie.dy, voie.dx));
+    const L = v.long;
+    g.fillStyle = 'rgba(255, 240, 200, 0.10)';               // faisceau des phares
+    g.beginPath(); g.moveTo(L / 2, -3); g.lineTo(L / 2 + 34, -9); g.lineTo(L / 2 + 34, 9); g.lineTo(L / 2, 3); g.fill();
+    g.fillStyle = v.taxi ? '#e8a23a' : v.coul; g.fillRect(-L / 2, -4, L, 8);
+    g.fillStyle = 'rgba(0, 0, 0, 0.45)'; g.fillRect(-L / 2 + 4, -3, L - 9, 6);
+    g.fillStyle = '#fff6da'; g.fillRect(L / 2 - 1.5, -3.5, 1.5, 2); g.fillRect(L / 2 - 1.5, 1.5, 1.5, 2);
+    g.fillStyle = '#ff2a4a'; g.fillRect(-L / 2, -3.5, 1.5, 2); g.fillRect(-L / 2, 1.5, 1.5, 2);
+    g.restore();
+  }
+  // Véhicules volants : passent de temps en temps au-dessus de la ville
+  for (const f of d.volants) {
+    const duree = f.L / f.vit * 1000, t = modulo(tc + f.ph, duree + f.attente);
+    if (t > duree) continue;
+    const s = t / duree * f.L, x = f.x + Math.cos(f.a) * s, y = f.y + Math.sin(f.a) * s;
+    if (!dansVue(vue, x, y, 120)) continue;
+    g.save();
+    g.globalAlpha = Math.min(1, s / 80, (f.L - s) / 80);
+    const om = g.createRadialGradient(x + 34, y + 46, 0, x + 34, y + 46, 26);       // ombre au sol, plus bas
+    om.addColorStop(0, 'rgba(0, 0, 0, 0.45)'); om.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = om; g.beginPath(); g.arc(x + 34, y + 46, 26, 0, Math.PI * 2); g.fill();
+    g.translate(x, y); g.rotate(f.a);
+    const tr = g.createLinearGradient(-20, 0, -48, 0);                                   // propulseur
+    tr.addColorStop(0, f.coul); tr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = tr; g.globalAlpha *= 0.6; g.fillRect(-48, -4, 30, 8); g.globalAlpha /= 0.6;
+    g.fillStyle = '#1b1e36'; g.beginPath(); g.roundRect(-20, -9, 40, 18, 8); g.fill();
+    g.strokeStyle = f.coul; g.lineWidth = 1.6; g.stroke();
+    g.fillStyle = 'rgba(140, 240, 255, 0.55)'; g.beginPath(); g.roundRect(2, -6, 12, 12, 4); g.fill();
+    g.fillStyle = '#20243f'; g.fillRect(-16, -13, 14, 4); g.fillRect(-16, 9, 14, 4);   // petits ailerons
+    if (modulo(tc + f.ph, 900) < 260) {
+      g.fillStyle = '#ff3b5c'; g.beginPath(); g.arc(-9, -12, 1.8, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-9, 12, 1.8, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+}
+
+/* ------------------------------- CŒUR ------------------------------- */
+
+const COEURS = {
+  MARGE: 520,
+  NB_ETANGS: 6, NB_MAISONS: 22, NB_ARBRES: 300, NB_BUISSONS: 420, NB_FLEURS: 1100,
+  NB_NUAGES: 12, NB_BALLONS: 28, NB_MONTANTS: 80,
+  SOL: '#57184a',
+};
+// Uniquement des roses, rouges, blancs et pourpres (jamais le jaune des boîtes de munitions)
+const TEINTES_COEUR = ['#ff5c9a', '#ff2d6f', '#ff8fbf', '#d4246a', '#ffd1e6', '#b8327a', '#9b30a8', '#ffffff'];
+
+// Tracé d'un cœur centré en (0, 0), pointe vers le bas, « s » ≈ demi-largeur
+function cheminCoeur(g, x, y, s, rot = 0) {
+  const c = Math.cos(rot), si = Math.sin(rot);
+  const P = (px, py) => [x + (px * c - py * si) * s, y + (px * si + py * c) * s];
+  g.moveTo(...P(0, 0.9));
+  g.bezierCurveTo(...P(-1.25, 0.05), ...P(-0.95, -1.0), ...P(0, -0.42));
+  g.bezierCurveTo(...P(0.95, -1.0), ...P(1.25, 0.05), ...P(0, 0.9));
+}
+function coeur(g, x, y, s, rot, coul) {
+  g.fillStyle = coul; g.beginPath(); cheminCoeur(g, x, y, s, rot); g.fill();
+}
+
+function construireDecorCoeurs(c, graine) {
+  const rnd = aleaGraine(graine), demi = c.largeur / 2, M = COEURS.MARGE;
+  const zone = { x0: c.minX - M, y0: c.minY - M, x1: c.maxX + M, y1: c.maxY + M };
+  const dist = champDistances(c, zone);
+  const pt = () => [zone.x0 + rnd() * (zone.x1 - zone.x0), zone.y0 + rnd() * (zone.y1 - zone.y0)];
+  const pres = (liste, x, y, f) => liste.some((o) => Math.hypot(o.x - x, o.y - y) < f(o));
+
+  // Étangs en forme de cœur
+  const etangs = [];
+  for (let essai = 0; essai < 600 && etangs.length < COEURS.NB_ETANGS; essai++) {
+    const [x, y] = pt(), r = 90 + rnd() * 80, rot = (rnd() - 0.5) * 0.5;
+    if (dist(x, y) < demi + 60 + r * 1.3 || pres(etangs, x, y, (o) => (o.r + r) * 1.5)) continue;
+    etangs.push({ x, y, r, rot, pont: etangs.length < 3 });
+  }
+  // Petites maisons aux toits en cœur
+  const maisons = [];
+  for (let essai = 0; essai < 1500 && maisons.length < COEURS.NB_MAISONS; essai++) {
+    const [x, y] = pt(), s = 30 + rnd() * 14, rot = (rnd() - 0.5) * 0.3, coul = TEINTES_COEUR[Math.floor(rnd() * 4)];
+    if (dist(x, y) < demi + 45 + s * 1.7 || pres(etangs, x, y, (o) => o.r * 1.3 + s * 1.6) || pres(maisons, x, y, (o) => (o.s + s) * 2.2)) continue;
+    maisons.push({ x, y, s, rot, coul });
+  }
+  // Chemins : de chaque maison vers l'étang ou la maison la plus proche
+  const chemins = [];
+  for (const m of maisons) {
+    let cible = null, best = 1e9;
+    for (const o of [...etangs, ...maisons]) {
+      if (o === m) continue;
+      const dd = Math.hypot(o.x - m.x, o.y - m.y);
+      if (dd < best) { best = dd; cible = o; }
+    }
+    if (!cible || best > 700) continue;
+    const bord = cible.r ? cible.r * 1.05 : cible.s * 1.2;
+    const ang = Math.atan2(cible.y - m.y, cible.x - m.x);
+    const x1 = m.x + Math.cos(ang) * m.s * 1.2, y1 = m.y + Math.sin(ang) * m.s * 1.2;
+    const x2 = cible.x - Math.cos(ang) * bord, y2 = cible.y - Math.sin(ang) * bord;
+    const cx = (x1 + x2) / 2 + (rnd() - 0.5) * best * 0.5, cy = (y1 + y2) / 2 + (rnd() - 0.5) * best * 0.5;
+    let ok = true;
+    for (let k = 0; k <= 16 && ok; k++) {
+      const t = k / 16, px = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2, py = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cy + t * t * y2;
+      if (dist(px, py) < demi + 40) ok = false;
+    }
+    if (ok) chemins.push({ x1, y1, cx, cy, x2, y2 });
+  }
+  // Arbres au feuillage en cœur, buissons, fleurs aux pétales en cœur
+  const arbres = [];
+  for (let essai = 0; essai < 14000 && arbres.length < COEURS.NB_ARBRES; essai++) {
+    const [x, y] = pt(), s = 18 + rnd() * 36, rot = (rnd() - 0.5) * 0.7, t = Math.floor(rnd() * 5);
+    if (dist(x, y) < demi + 35 + s * 1.15 || pres(etangs, x, y, (o) => o.r * 1.15 + s) || pres(maisons, x, y, (o) => o.s * 1.6 + s)
+      || pres(arbres, x, y, (o) => (o.s + s) * 0.75)) continue;
+    arbres.push({ x, y, s, rot, t });
+  }
+  const buissons = [];
+  for (let essai = 0; essai < 8000 && buissons.length < COEURS.NB_BUISSONS; essai++) {
+    const [x, y] = pt(), s = 7 + rnd() * 7, g2 = Math.floor(rnd() * 1e9);
+    if (dist(x, y) < demi + 25 + s * 1.6 || pres(etangs, x, y, (o) => o.r * 1.1 + s) || pres(maisons, x, y, (o) => o.s * 1.4 + s)) continue;
+    buissons.push({ x, y, s, graine: g2 });
+  }
+  const fleurs = [];
+  for (let essai = 0; essai < 9000 && fleurs.length < COEURS.NB_FLEURS; essai++) {
+    const [x, y] = pt(), s = 3 + rnd() * 3, rot = rnd() * Math.PI * 2, coul = TEINTES_COEUR[Math.floor(rnd() * TEINTES_COEUR.length)];
+    if (dist(x, y) < demi + 20 || pres(etangs, x, y, (o) => o.r * 1.05)) continue;
+    fleurs.push({ x, y, s, rot, coul });
+  }
+
+  // --- Éléments animés (positions de base fixes, mouvement calculé à partir de l'horloge de course)
+  // Nuages en cœur : dérivent lentement sur des trajets qui ne passent jamais au-dessus de la piste
+  const nuages = [];
+  for (let essai = 0; essai < 5000 && nuages.length < COEURS.NB_NUAGES; essai++) {
+    const [x, y] = pt(), a = (rnd() - 0.5) * 0.8 + (rnd() < 0.5 ? 0 : Math.PI), L = 400 + rnd() * 700, s = 34 + rnd() * 40, v = 8 + rnd() * 9;
+    const ph = rnd() * 1e5;
+    const x2 = x + Math.cos(a) * L, y2 = y + Math.sin(a) * L;
+    if (!segmentHorsPiste(dist, demi, x, y, x2, y2, s * 1.4 + 25)) continue;
+    nuages.push({ x, y, a, L, s, v, ph });
+  }
+  // Ballons en cœur au bord de la piste (ils flottent doucement, ficelle comprise, hors piste)
+  const ballons = [];
+  for (let essai = 0; essai < 3000 && ballons.length < COEURS.NB_BALLONS; essai++) {
+    const p = pointSur(c, rnd() * c.L), cote = rnd() < 0.5 ? 1 : -1, s = 9 + rnd() * 5;
+    const lat = cote * (demi + 44 + rnd() * 50), coul = TEINTES_COEUR[Math.floor(rnd() * 4)], ph = rnd() * 1e4;
+    const x = p.x + Math.sin(p.a) * lat, y = p.y - Math.cos(p.a) * lat;
+    if (dist(x, y) < demi + 26 + s * 1.2 || dist(x, y + s + 24) < demi + 12 || pres(ballons, x, y, () => 50)) continue;
+    ballons.push({ x, y, s, coul, ph });
+  }
+  // Petits cœurs qui montent dans l'air et s'estompent
+  const montants = [];
+  for (let essai = 0; essai < 3000 && montants.length < COEURS.NB_MONTANTS; essai++) {
+    const [x, y] = pt(), s = 3.5 + rnd() * 3.5, p = 3500 + rnd() * 3500, ph = rnd() * 1e4, coul = TEINTES_COEUR[Math.floor(rnd() * TEINTES_COEUR.length)];
+    if (!segmentHorsPiste(dist, demi, x, y, x, y - 95, 22)) continue;
+    montants.push({ x, y, s, p, ph, coul });
+  }
+  c.decor = { sol: COEURS.SOL, zone, etangs, maisons, chemins, arbres, buissons, fleurs, nuages, ballons, montants };
+}
+
+function peindreFondCoeurs(g, c, z, w, h) {
+  const d = c.decor, rnd = aleaGraine(c.graine + 5);
+  // Sol en dégradé doux rose / rouge / pourpre
+  const deg = g.createLinearGradient(z.x0, z.y0, z.x1, z.y1);
+  deg.addColorStop(0, '#6a1f52'); deg.addColorStop(0.5, '#57184a'); deg.addColorStop(1, '#46124a');
+  g.fillStyle = deg; g.fillRect(z.x0, z.y0, w, h);
+  for (let i = 0; i < 60; i++) {
+    const x = z.x0 + rnd() * w, y = z.y0 + rnd() * h, r = 150 + rnd() * 320;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r), coul = rnd() < 0.5 ? '255, 110, 170' : '150, 50, 170';
+    gr.addColorStop(0, `rgba(${coul}, 0.09)`); gr.addColorStop(1, `rgba(${coul}, 0)`);
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  // Semis de minuscules cœurs dans « l'herbe »
+  for (let i = 0; i < 1400; i++) {
+    g.globalAlpha = 0.07 + rnd() * 0.1;
+    coeur(g, z.x0 + rnd() * w, z.y0 + rnd() * h, 2.5 + rnd() * 3, (rnd() - 0.5) * 0.8, rnd() < 0.6 ? '#ff9cc8' : '#ffffff');
+  }
+  g.globalAlpha = 1;
+  // Chemins de sable rose
+  for (const ch of d.chemins) {
+    g.lineCap = 'round';
+    for (const [lw, coul] of [[23, 'rgba(110, 30, 75, 0.55)'], [18, '#e9a9c4'], [7, 'rgba(255, 230, 240, 0.35)']]) {
+      g.strokeStyle = coul; g.lineWidth = lw;
+      g.beginPath(); g.moveTo(ch.x1, ch.y1); g.quadraticCurveTo(ch.cx, ch.cy, ch.x2, ch.y2); g.stroke();
+    }
+  }
+  // Étangs en cœur avec reflets, nénuphars en cœur et ponts
+  for (const e of d.etangs) {
+    g.fillStyle = 'rgba(255, 200, 230, 0.55)'; g.beginPath(); cheminCoeur(g, e.x, e.y, e.r * 1.08, e.rot); g.fill();
+    const eau = g.createRadialGradient(e.x - e.r * 0.3, e.y - e.r * 0.4, e.r * 0.1, e.x, e.y, e.r * 1.1);
+    eau.addColorStop(0, '#a98ee6'); eau.addColorStop(0.6, '#6c4fb8'); eau.addColorStop(1, '#4a3290');
+    g.fillStyle = eau; g.beginPath(); cheminCoeur(g, e.x, e.y, e.r, e.rot); g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    g.beginPath(); g.ellipse(e.x - e.r * 0.35, e.y - e.r * 0.25, e.r * 0.28, e.r * 0.09, -0.5, 0, Math.PI * 2); g.fill();
+    for (let k = 0; k < 5; k++) {
+      const a = rnd() * Math.PI * 2, rr = e.r * (0.2 + rnd() * 0.4);
+      coeur(g, e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr * 0.8, 6 + rnd() * 4, rnd() * 6, 'rgba(255, 150, 200, 0.75)');
+    }
+    if (e.pont) {   // petit pont de bois rose qui traverse l'étang
+      g.save(); g.translate(e.x, e.y); g.rotate(e.rot);
+      const L = e.r * 2.3;
+      g.fillStyle = 'rgba(0, 0, 0, 0.3)'; g.fillRect(-L / 2 + 4, -7, L, 18);
+      g.fillStyle = '#c98a9e'; g.fillRect(-L / 2, -10, L, 20);
+      g.strokeStyle = '#8f4f68'; g.lineWidth = 1;
+      for (let x = -L / 2 + 6; x < L / 2; x += 7) { g.beginPath(); g.moveTo(x, -10); g.lineTo(x, 10); g.stroke(); }
+      g.fillStyle = '#f2d4df'; g.fillRect(-L / 2, -12, L, 2.5); g.fillRect(-L / 2, 9.5, L, 2.5);
+      g.restore();
+    }
+  }
+  // Fleurs, buissons, maisons, arbres
+  for (const f of d.fleurs) {
+    for (let k = 0; k < 5; k++) {
+      const a = f.rot + k * Math.PI * 2 / 5;
+      coeur(g, f.x + Math.cos(a) * f.s * 0.9, f.y + Math.sin(a) * f.s * 0.9, f.s * 0.55, a + Math.PI / 2 + Math.PI, f.coul);
+    }
+    g.fillStyle = '#fff4f8'; g.beginPath(); g.arc(f.x, f.y, f.s * 0.35, 0, Math.PI * 2); g.fill();
+  }
+  for (const b of d.buissons) {
+    const r = aleaGraine(b.graine);
+    coeur(g, b.x + 3, b.y + 4, b.s * 1.3, 0, 'rgba(40, 0, 30, 0.35)');
+    for (let k = 0; k < 3; k++) coeur(g, b.x + (r() - 0.5) * b.s * 1.2, b.y + (r() - 0.5) * b.s, b.s * (0.7 + r() * 0.4), (r() - 0.5) * 0.8,
+      ['#c2185b', '#e64a8a', '#a3306f'][k]);
+  }
+  for (const m of d.maisons) dessinerMaisonCoeur(g, m);
+  for (const a of [...d.arbres].sort((p, q) => p.s - q.s)) dessinerArbreCoeur(g, a);
+
+  // Piste (asphalte prune) puis frise de petits cœurs néon sur les bords, à l'extérieur des murs
+  peindrePisteNeon(g, c, '#1b0a1d');
+  const demi = c.largeur / 2;
+  g.save();
+  let k = 0;
+  for (let s = 0; s < c.L; s += 34, k++) {
+    const p = pointSur(c, s);
+    for (const cote of [1, -1]) {
+      const lat = cote * (demi + 13), x = p.x + Math.sin(p.a) * lat, y = p.y - Math.cos(p.a) * lat;
+      const coul = k % 3 === 0 ? '#ffffff' : k % 3 === 1 ? '#ff4f8b' : '#ff1f5a';
+      g.shadowColor = coul; g.shadowBlur = 7;
+      coeur(g, x, y, 5.5, p.a + Math.PI / 2 * (cote > 0 ? 0 : 2) + Math.PI, coul);
+    }
+  }
+  g.restore();
+}
+
+// Petite maison : façade (porte, fenêtres) sous un grand toit en forme de cœur
+function dessinerMaisonCoeur(g, m) {
+  const s = m.s;
+  g.save(); g.translate(m.x, m.y); g.rotate(m.rot);
+  g.fillStyle = 'rgba(30, 0, 25, 0.35)';
+  g.beginPath(); g.ellipse(s * 0.25, s * 0.95, s * 1.15, s * 0.35, 0, 0, Math.PI * 2); g.fill();   // ombre
+  // Façade
+  g.fillStyle = '#fff0f6'; g.fillRect(-s * 0.78, -s * 0.1, s * 1.56, s * 1.0);
+  g.fillStyle = '#f2cfe0'; g.fillRect(-s * 0.78, s * 0.78, s * 1.56, s * 0.12);
+  g.fillStyle = '#b0306a'; g.beginPath(); g.roundRect(-s * 0.16, s * 0.38, s * 0.32, s * 0.52, [s * 0.16, s * 0.16, 0, 0]); g.fill();  // porte
+  g.fillStyle = '#ffd1e6'; g.beginPath(); g.arc(s * 0.08, s * 0.66, s * 0.035, 0, Math.PI * 2); g.fill();
+  for (const fx of [-0.55, 0.32]) {                                                             // fenêtres en cœur
+    g.fillStyle = '#7a3a9a'; g.fillRect(s * fx, s * 0.36, s * 0.24, s * 0.24);
+    coeur(g, s * (fx + 0.12), s * 0.49, s * 0.08, 0, '#ffd1e6');
+  }
+  // Toit en cœur, avec cheminée et reflet
+  g.fillStyle = '#7a2848'; g.fillRect(s * 0.38, -s * 0.95, s * 0.22, s * 0.38);
+  g.fillStyle = 'rgba(60, 0, 40, 0.3)'; g.beginPath(); cheminCoeur(g, 2, -s * 0.18 + 3, s * 1.02, 0); g.fill();
+  coeur(g, 0, -s * 0.22, s * 1.0, 0, m.coul);
+  g.strokeStyle = 'rgba(80, 0, 40, 0.35)'; g.lineWidth = 1.5; g.beginPath(); cheminCoeur(g, 0, -s * 0.22, s * 1.0, 0); g.stroke();
+  g.strokeStyle = 'rgba(255, 255, 255, 0.45)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, -s * 0.62); g.lineTo(0, s * 0.62); g.stroke();                       // faîtage
+  g.fillStyle = 'rgba(255, 255, 255, 0.3)'; g.beginPath(); cheminCoeur(g, -s * 0.38, -s * 0.42, s * 0.3, 0); g.fill();
+  g.restore();
+}
+
+function dessinerArbreCoeur(g, a) {
+  const teintes = [['#ff5c9a', '#c2185b'], ['#ff2d6f', '#a0123f'], ['#ffb3d1', '#e05b93'], ['#c64bd6', '#7b1f8a'], ['#ffffff', '#f2a9c8']][a.t];
+  coeur(g, a.x + a.s * 0.25, a.y + a.s * 0.35, a.s, a.rot, 'rgba(30, 0, 25, 0.4)');           // ombre
+  const gr = g.createRadialGradient(a.x - a.s * 0.35, a.y - a.s * 0.4, a.s * 0.1, a.x, a.y, a.s * 1.1);
+  gr.addColorStop(0, teintes[0]); gr.addColorStop(1, teintes[1]);
+  g.fillStyle = gr; g.beginPath(); cheminCoeur(g, a.x, a.y, a.s, a.rot); g.fill();
+  g.strokeStyle = 'rgba(60, 0, 40, 0.35)'; g.lineWidth = 1.5; g.stroke();
+  // Petits cœurs de feuillage plus clairs et un reflet
+  for (let k = 0; k < 3; k++) {
+    const ang = a.rot + k * 2.1;
+    coeur(g, a.x + Math.cos(ang) * a.s * 0.35, a.y + Math.sin(ang) * a.s * 0.3, a.s * 0.22, a.rot, 'rgba(255, 255, 255, 0.18)');
+  }
+  g.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  g.beginPath(); g.ellipse(a.x - a.s * 0.38, a.y - a.s * 0.38, a.s * 0.18, a.s * 0.1, -0.7, 0, Math.PI * 2); g.fill();
+}
+
+function dessinerCoeursAnimes(now, vue) {
+  const tc = now - jeu.departA, d = Circuit.decor, g = ctx;
+  // Reflets qui ondulent sur les étangs
+  for (const e of d.etangs) {
+    if (!dansVue(vue, e.x, e.y, e.r * 1.2)) continue;
+    for (let k = 0; k < 4; k++) {
+      const ph = tc / 1000 * (0.6 + k * 0.15) + k * 1.7;
+      const x = e.x + Math.sin(ph) * e.r * 0.35, y = e.y + (k - 1.5) * e.r * 0.2;
+      g.globalAlpha = 0.18 + 0.14 * Math.sin(ph * 1.7);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x - e.r * 0.16, y); g.quadraticCurveTo(x, y - 3, x + e.r * 0.16, y); g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+  // Petits cœurs qui montent et s'estompent
+  for (const p of d.montants) {
+    if (!dansVue(vue, p.x, p.y, 100)) continue;
+    const t = modulo(tc + p.ph, p.p) / p.p;
+    g.globalAlpha = Math.sin(Math.PI * t) * 0.75;
+    coeur(g, p.x + Math.sin(t * 6 + p.ph) * 5, p.y - t * 90, p.s * (0.7 + 0.5 * t), Math.sin(t * 5) * 0.3, p.coul);
+  }
+  g.globalAlpha = 1;
+  // Ballons en cœur qui flottent au bord de la piste
+  for (const b of d.ballons) {
+    if (!dansVue(vue, b.x, b.y, 60)) continue;
+    const bx = b.x + Math.sin((tc + b.ph) / 1300) * 3, by = b.y + Math.sin((tc + b.ph) / 900) * 4;
+    g.strokeStyle = 'rgba(255, 230, 240, 0.7)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(bx, by + b.s * 0.85); g.quadraticCurveTo(bx + 5, by + b.s + 12, b.x, b.y + b.s + 22); g.stroke();
+    coeur(g, bx, by, b.s, Math.sin((tc + b.ph) / 1100) * 0.15, b.coul);
+    g.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    g.beginPath(); g.ellipse(bx - b.s * 0.38, by - b.s * 0.35, b.s * 0.2, b.s * 0.1, -0.7, 0, Math.PI * 2); g.fill();
+  }
+  // Nuages roses en forme de cœur qui dérivent lentement
+  for (const n of d.nuages) {
+    const s = modulo(n.ph + n.v * tc / 1000, n.L), x = n.x + Math.cos(n.a) * s, y = n.y + Math.sin(n.a) * s;
+    if (!dansVue(vue, x, y, n.s * 1.6)) continue;
+    const fondu = Math.min(1, s / 80, (n.L - s) / 80);
+    g.globalAlpha = 0.16 * fondu; coeur(g, x, y, n.s * 1.25, 0, '#ffe3f0');
+    g.globalAlpha = 0.3 * fondu; coeur(g, x, y, n.s, 0, '#fff4f9');
+    g.globalAlpha = 0.25 * fondu; coeur(g, x - n.s * 0.2, y - n.s * 0.15, n.s * 0.55, 0, '#ffffff');
+  }
+  g.globalAlpha = 1;
+}
+
+// Petite explosion de cœurs autour de la moto quand elle passe la ligne (fin de tour, fin de course)
+function exploserCoeurs(m, now) {
+  if (Circuit.style !== 'coeurs') return;
+  // Tirage fixé par joueur et par tour : la même gerbe sur les deux écrans
+  const rnd = aleaGraine(Circuit.graine + m.slot * 97 + m.toursFaits * 13);
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2 + rnd() * 0.3;
+    jeu.coeursFx.push({ x: m.x, y: m.y, a, v: 220 + rnd() * 260, t: now, s: 6 + rnd() * 8,
+      rot: (rnd() - 0.5) * 1.2, coul: TEINTES_COEUR[Math.floor(rnd() * 5)] });
+  }
+}
+function dessinerExplosionsCoeurs(now) {
+  jeu.coeursFx = jeu.coeursFx.filter((p) => now - p.t < 1300);
+  for (const p of jeu.coeursFx) {
+    const age = (now - p.t) / 1000, dd = p.v * (1 - Math.exp(-3 * age)) / 3;
+    ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 - age * 1.6 / 1.3));
+    coeur(ctx, p.x + Math.cos(p.a) * dd, p.y + Math.sin(p.a) * dd - age * 20, p.s * (0.8 + age * 0.6), p.rot, p.coul);
+  }
+  ctx.globalAlpha = 1;
 }
 
 /* =====================================================================
@@ -1436,7 +2216,7 @@ const jeu = {
   slotMoi: 0, nomMoi: 'Pilote', nomAdv: 'Adversaire',
   idCourse: 0, departA: 0, monTemps: null, tempsAdv: null,
   rejouerMoi: false, rejouerAdv: false,
-  boites: [], projectiles: [], particules: [], flashs: [],
+  boites: [], projectiles: [], particules: [], flashs: [], coeursFx: [],
   demandeTir: false, videJusqua: 0, compteurTirs: 0,
   nbChocs: 0, nbBoites: 0, nbTirs: 0, nbTouchesRecues: 0, nbTouchesInfligees: 0,
   nbTours: 1,            // nombre de tours de la course (choisi par le créateur)
@@ -1498,7 +2278,7 @@ function lancerCourseLocale(departA, idCourse) {
   if (jeu.adv) appliquerVehicule(jeu.adv, jeu.vehicules[jeu.adv.slot]);
   jeu.etatAdv = null;
   jeu.boites = Circuit.boites.map((b) => ({ x: b.x, y: b.y, prise: null }));
-  jeu.projectiles = []; jeu.particules = []; jeu.flashs = [];
+  jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.coeursFx = [];
   jeu.demandeTir = false;
   placerSurGrille(jeu.moi);
   if (jeu.adv) placerSurGrille(jeu.adv);
@@ -1532,6 +2312,7 @@ function pasSimulation(dt, now) {
     if (m.meilleurTour === null || duree < m.meilleurTour) m.meilleurTour = duree;
     m.debutTour = tc;
     m.toursFaits++;
+    exploserCoeurs(m, now);
     if (m.toursFaits < jeu.nbTours) annoncerTour(m, now);
   }
   // Arrivée après le dernier tour : temps total mesuré depuis le départ synchronisé
@@ -1570,6 +2351,7 @@ function majAdversaire(dt, now) {
 
   adv.v = e.v; adv.w = e.w; adv.jauge = e.j; adv.fb = e.fb; adv.boostActif = !!e.b; adv.progres = e.p; adv.arrivee = !!e.f;
   adv.munitions = e.mu || 0; adv.ralenti = !!e.ra; adv.immun = !!e.im;
+  if ((e.tf || 0) > adv.toursFaits) exploserCoeurs(adv, now);
   if ((e.tf || 0) > adv.toursFaits && e.tf < jeu.nbTours) { adv.toursFaits = e.tf; annoncerTour(adv, now); }
   adv.toursFaits = e.tf || 0; adv.debutTour = e.dt || 0; adv.meilleurTour = e.mt >= 0 ? e.mt : null;
   const ex = px - adv.x, ey = py - adv.y;
@@ -1630,7 +2412,7 @@ function dessinerTrace(g, c, W, H, marge, echelleTrait, avecFond) {
   const ox = (W - (c.maxX - c.minX) * sc) / 2, oy = (H - (c.maxY - c.minY) * sc) / 2;
   const vers = (x, y) => [(ox + (x - c.minX) * sc) * echelleTrait, (oy + (y - c.minY) * sc) * echelleTrait];
   if (avecFond) {
-    g.fillStyle = 'rgba(5, 8, 22, 0.75)';
+    g.fillStyle = c.teinteMini || 'rgba(5, 8, 22, 0.75)';
     g.strokeStyle = `rgba(${c.halo}, 0.4)`;
     g.lineWidth = echelleTrait;
     g.beginPath(); g.roundRect(0.5 * echelleTrait, 0.5 * echelleTrait, (W - 1) * echelleTrait, (H - 1) * echelleTrait, 8 * echelleTrait); g.fill(); g.stroke();
@@ -1693,7 +2475,7 @@ function dessinerVue(v, H, now) {
   if (Circuit.decor) {
     // Circuit « tigre » : on recopie seulement la partie visible du fond déjà dessiné
     const f = Circuit.fond || construireFond(Circuit);
-    ctx.fillStyle = COULEUR_SOL_JUNGLE;
+    ctx.fillStyle = Circuit.decor.sol;
     ctx.fillRect(m.cam.x - demiL, m.cam.y - demiH, demiL * 2, demiH * 2);
     const vx0 = Math.max(f.x0, m.cam.x - demiL), vy0 = Math.max(f.y0, m.cam.y - demiH);
     const vx1 = Math.min(f.x0 + f.w, m.cam.x + demiL), vy1 = Math.min(f.y0 + f.h, m.cam.y + demiH);
@@ -1723,15 +2505,18 @@ function dessinerVue(v, H, now) {
     ctx.setLineDash([]);
   }
 
+  // Décor animé (toujours hors de la piste), puis ligne de départ et boîtes par-dessus
+  const vue = { x0: m.cam.x - demiL, y0: m.cam.y - demiH, x1: m.cam.x + demiL, y1: m.cam.y + demiH };
+  if (Circuit.decor) dessinerHabitants(now, vue);
   dessinerLigneDepart();
   dessinerBoites(now);
-  if (Circuit.decor) dessinerHabitants(now);
 
   // Traînées (décoratives), projectiles, éclats, puis ma moto, puis l'adversaire TOUJOURS au premier plan
   const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
   for (const mo of motos) dessinerTraine(mo, now);
   dessinerProjectiles();
   dessinerEffets(now);
+  if (jeu.coeursFx.length) dessinerExplosionsCoeurs(now);
   dessinerMoto(jeu.moi, couleurSlot(jeu.moi.slot), null, now);
   if (jeu.adv) dessinerMoto(jeu.adv, couleurSlot(jeu.adv.slot), v.estMoi ? jeu.nomAdv : null, now);
   dessinerBoum(now);
@@ -1739,7 +2524,9 @@ function dessinerVue(v, H, now) {
 }
 
 // Tigres et Ganesh (animés, dessinés à chaque image ; animations calées sur l'horloge de course)
-function dessinerHabitants(now) {
+function dessinerHabitants(now, vue) {
+  if (Circuit.style === 'ville') { dessinerVilleAnimee(now, vue); return; }
+  if (Circuit.style === 'coeurs') { dessinerCoeursAnimes(now, vue); return; }
   const tc = now - jeu.departA, d = Circuit.decor;
   const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
   for (const t of d.tigres) {
@@ -2001,7 +2788,7 @@ function dessinerHUD(v, H, now) {
       ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(px, py, 1.8 * u, 0, Math.PI * 2); ctx.fill();
     }
-    if (Circuit.decor) {    // Ganesh : petit point doré
+    if (Circuit.style === 'tigre') {    // Ganesh : petit point doré
       const gp = positionGanesh(Circuit, tempsGanesh(now)), [px, py] = pos(gp.x, gp.y);
       ctx.fillStyle = '#ffd36b'; ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 6 * u;
       ctx.beginPath(); ctx.arc(px, py, 2.6 * u, 0, Math.PI * 2); ctx.fill();
@@ -2435,7 +3222,7 @@ addEventListener('resize', redimensionner);
 })();
 
 // Accès de débogage depuis la console
-window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, VEHICULES, positionGanesh,
+window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, VEHICULES, positionGanesh, rendu,
   tirer: () => { jeu.demandeTir = true; } };
 </script>
 </body>

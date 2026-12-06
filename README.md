@@ -25,9 +25,12 @@ Un seul fichier `index.html`, rien à installer, aucun compte nécessaire. Les d
 
 | Circuit | Description |
 |---|---|
-| **Néon City** | lignes droites, chicane et épingle, bords violets |
-| **Cœur** | tracé en forme de cœur : épingle serrée dans le creux du haut, grand virage arrondi en bas, bords rose néon |
+| **Néon City** | lignes droites, chicane et épingle, bords violets. Ville cyberpunk de nuit vue du ciel : gratte-ciel en perspective (antennes, héliports, climatiseurs, toits-terrasses), fenêtres qui s'allument et s'éteignent, enseignes néon clignotantes (HÔTEL, RAMEN, OUVERT 24/24, ARCADE…), rues éclairées avec lampadaires et petites voitures, quelques véhicules volants et une légère brume |
+| **Cœur** | tracé en forme de cœur : épingle serrée dans le creux du haut, grand virage arrondi en bas, bords rose néon. Un monde tout en cœurs : arbres, buissons et fleurs en cœur, étangs en cœur avec reflets et ponts, chemins, maisons au toit en cœur, nuages et ballons qui flottent, petits cœurs qui s'envolent, frise de cœurs néon le long de la piste, et une gerbe de cœurs autour de la moto à chaque passage de la ligne |
 | **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste. Avant chaque départ, Ganesh se tient au bord de la ligne et bénit les motos (son auréole brille pendant le compte à rebours), puis il part se promener dans la jungle (point doré sur la mini-carte). Le décor est identique sur les deux écrans. |
+
+Les décors sont purement visuels : rien n'est dessiné sur la piste, ils ne changent ni le tracé ni la physique,
+et ils sont identiques sur les deux écrans (tirage fixé par circuit, animations calées sur l'horloge commune de la course).
 
 Pour ajouter un circuit : ajoute une entrée dans la liste `CIRCUITS` en haut de `index.html`
 (nom, points du tracé, largeur, ligne de départ, emplacements des boîtes de munitions).
