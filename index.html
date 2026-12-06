@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motos Lumière — duel néon en ligne</title>
+<style>
+  :root {
+    --fond: #04050a;
+    --cyan: #00f0ff;
+    --orange: #ff8a1f;
+    --violet: #b49bff;
+    --texte: #e6ecff;
+    --gris: #8a93b8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; overflow: hidden; }
+  canvas#jeu { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .cache { display: none !important; }
+
+  /* Écrans plein page (menu, salon) */
+  .ecran { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 16px; overflow: auto;
+    background: radial-gradient(ellipse at 50% 30%, #121a3a 0%, #04050a 70%); }
+  .carte { width: 100%; max-width: 440px; background: rgba(10, 14, 32, 0.92);
+    border: 1px solid rgba(180, 155, 255, 0.35); border-radius: 14px; padding: 28px;
+    box-shadow: 0 0 40px rgba(120, 90, 255, 0.18); }
+  h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: 4px; text-align: center; color: #fff;
+    text-shadow: 0 0 12px var(--cyan), 0 0 28px var(--cyan); }
+  h1 span { color: #fff; text-shadow: 0 0 12px var(--orange), 0 0 28px var(--orange); }
+  h2 { margin: 0 0 16px; text-align: center; letter-spacing: 2px; }
+  .sous-titre { text-align: center; color: var(--gris); margin: 0 0 22px; font-size: 14px; }
+  label { display: block; font-size: 13px; color: var(--gris); margin: 14px 0 6px; }
+  input[type=text] { width: 100%; padding: 11px 12px; border-radius: 8px; font-size: 16px;
+    background: #070a18; color: var(--texte); border: 1px solid #2b3360; outline: none; }
+  input[type=text]:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.2); }
+  button { width: 100%; padding: 12px; margin-top: 12px; border-radius: 8px; font-size: 16px;
+    font-weight: 600; cursor: pointer; border: 1px solid var(--cyan); color: #001014;
+    background: var(--cyan); box-shadow: 0 0 14px rgba(0, 240, 255, 0.35); }
+  button:hover { filter: brightness(1.12); }
+  button:disabled { opacity: 0.5; cursor: default; filter: none; }
+  button.secondaire { background: transparent; color: var(--texte); border-color: #3a4378; box-shadow: none; }
+  button.orange { background: var(--orange); border-color: var(--orange); color: #1a0a00;
+    box-shadow: 0 0 14px rgba(255, 138, 31, 0.35); }
+  .ligne { display: flex; gap: 10px; align-items: stretch; }
+  .ligne input { flex: 1; text-transform: uppercase; letter-spacing: 6px; font-weight: 700; text-align: center; }
+  .ligne button { width: auto; margin-top: 0; padding: 0 18px; }
+  .ou { text-align: center; color: var(--gris); font-size: 13px; margin: 16px 0 0; }
+  .message { margin-top: 14px; padding: 10px 12px; border-radius: 8px; font-size: 14px;
+    background: rgba(255, 80, 80, 0.12); border: 1px solid rgba(255, 80, 80, 0.4); color: #ffb3b3; }
+  .message.info { background: rgba(0, 240, 255, 0.08); border-color: rgba(0, 240, 255, 0.35); color: #bff8ff; }
+  details { margin-top: 18px; font-size: 13px; color: var(--gris); }
+  details summary { cursor: pointer; }
+  details ul { padding-left: 18px; margin: 8px 0; line-height: 1.6; }
+  kbd { background: #1a2044; border: 1px solid #333c70; border-radius: 4px; padding: 1px 6px; font-size: 12px; color: var(--texte); }
+  .case { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
+  .code-geant { font-size: 54px; font-weight: 800; letter-spacing: 14px; text-align: center; margin: 8px 0;
+    color: #fff; text-shadow: 0 0 14px var(--cyan); font-family: ui-monospace, Menlo, monospace; }
+  .lien { font-size: 13px; text-align: center; letter-spacing: 0; text-transform: none; font-weight: 400; }
+  .attente { text-align: center; color: var(--gris); margin-top: 16px; }
+  .attente::after { content: ""; animation: points 1.4s steps(4) infinite; }
+  @keyframes points { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+  /* Fenêtres modales par-dessus le jeu */
+  .modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 16px; background: rgba(2, 3, 8, 0.55); }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 16px; }
+  td { padding: 8px 6px; border-bottom: 1px solid #1f2650; }
+  td.temps { text-align: right; font-family: ui-monospace, Menlo, monospace; }
+  td.ecart { text-align: right; color: var(--gris); font-size: 13px; width: 70px; }
+  .pastille { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+  #res-info { text-align: center; color: var(--gris); min-height: 20px; margin: 4px 0 0; font-size: 14px; }
+  #btn-quitter { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); width: auto; margin: 0;
+    padding: 4px 12px; font-size: 12px; font-weight: 500; background: rgba(4, 5, 10, 0.7);
+    color: var(--gris); border: 1px solid #2b3360; box-shadow: none; z-index: 5; }
+</style>
+</head>
+<body>
+
+<canvas id="jeu"></canvas>
+<button id="btn-quitter" class="cache" title="Échap">✕ Quitter</button>
+
+<!-- ======================= ÉCRAN : MENU ======================= -->
+<div id="ecran-menu" class="ecran">
+  <div class="carte">
+    <h1>MOTOS <span>LUMIÈRE</span></h1>
+    <p class="sous-titre">Duel néon en ligne pour deux pilotes</p>
+
+    <div id="menu-invitation" class="message info cache"></div>
+
+    <label for="champ-pseudo">Ton pseudo</label>
+    <input id="champ-pseudo" type="text" maxlength="14" placeholder="Pilote" autocomplete="off">
+
+    <button id="btn-creer">Créer une partie</button>
+
+    <p class="ou">— ou rejoindre avec un code —</p>
+    <div class="ligne" style="margin-top:8px">
+      <input id="champ-code" type="text" maxlength="4" placeholder="ABCD" autocomplete="off">
+      <button id="btn-rejoindre" class="orange">Rejoindre</button>
+    </div>
+
+    <button id="btn-solo" class="secondaire">Entraînement solo</button>
+
+    <div id="menu-message" class="message cache"></div>
+
+    <details>
+      <summary>Commandes et options</summary>
+      <ul>
+        <li><kbd>←</kbd> <kbd>→</kbd> tourner</li>
+        <li><kbd>↑</kbd> accélérer, <kbd>↓</kbd> freiner</li>
+        <li><kbd>Espace</kbd> boost (jauge qui se recharge)</li>
+        <li><kbd>Échap</kbd> quitter la partie</li>
+        <li>Course en 1 tour : le meilleur temps gagne.</li>
+      </ul>
+      <label class="case"><input id="chk-latence" type="checkbox"> Debug : simuler 300 ms de latence réseau</label>
+    </details>
+  </div>
+</div>
+
+<!-- ======================= ÉCRAN : SALON (hôte / invité) ======================= -->
+<div id="ecran-salon" class="ecran cache">
+  <div class="carte">
+    <h2 id="salon-titre">Partie créée</h2>
+    <div id="salon-bloc-code">
+      <p class="sous-titre" style="margin-bottom:0">Code à dicter à ton adversaire :</p>
+      <div class="code-geant" id="salon-code">····</div>
+      <input id="salon-lien" class="lien" type="text" readonly>
+      <button id="btn-copier">Copier le lien</button>
+    </div>
+    <p class="attente" id="salon-statut">Connexion au serveur</p>
+    <div id="salon-message" class="message cache"></div>
+    <button id="btn-annuler" class="secondaire">Annuler</button>
+  </div>
+</div>
+
+<!-- ======================= MODALE : RÉSULTATS ======================= -->
+<div id="ecran-resultats" class="modal cache">
+  <div class="carte">
+    <h2 id="res-titre">Arrivée</h2>
+    <table id="res-table"></table>
+    <p id="res-info"></p>
+    <button id="btn-rejouer">Rejouer</button>
+    <button id="btn-menu-res" class="secondaire">Retour au menu</button>
+  </div>
+</div>
+
+<!-- ======================= MODALE : DÉCONNEXION / ERREUR ======================= -->
+<div id="ecran-alerte" class="modal cache">
+  <div class="carte">
+    <h2 id="alerte-titre">Connexion perdue</h2>
+    <p id="alerte-texte" class="sous-titre"></p>
+    <button id="btn-alerte-menu">Retour au menu</button>
+  </div>
+</div>
+
+<!-- Seule dépendance externe : PeerJS (WebRTC pair-à-pair), version figée -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   1. CONFIGURATION — toutes les valeurs de réglage sont ici
+   ===================================================================== */
+
+// --- Pilotage (vitesses en pixels du monde par seconde) ---
+const VITESSE_CROISIERE      = 360;   // vitesse atteinte en maintenant ↑
+const BONUS_BOOST            = 1.0;   // +100 % de la croisière pendant le boost
+const VITESSE_MAX            = VITESSE_CROISIERE * (1 + BONUS_BOOST); // = le double
+const ACCELERATION           = 240;   // px/s² sous ↑
+const ACCELERATION_BOOST     = 420;   // px/s² ajoutés pendant le boost
+const DECELERATION_ROUE_LIBRE = 110;  // px/s² sans gaz
+const DECELERATION_FIN_BOOST = 260;   // px/s² pour revenir à la croisière après un boost
+const FREINAGE               = 600;   // px/s² sous ↓
+const VITESSE_ROTATION       = 2.7;   // rad/s (rotation douce et continue)
+const ROTATION_MIN_FACTEUR   = 0.45;  // part de la rotation disponible à l'arrêt
+
+// --- Boost ---
+const DUREE_BOOST              = 3.0; // secondes pour vider une jauge pleine
+const DUREE_RECHARGE_BOOST     = 7.0; // secondes pour remplir une jauge vide
+const SEUIL_REACTIVATION_BOOST = 0.15;// jauge minimale pour relancer un boost
+const RAMPE_BOOST              = 1.8; // montée/descente progressive de l'effet (par seconde)
+
+// --- Circuit et collisions ---
+const LARGEUR_PISTE          = 160;   // largeur de la piste (px)
+const RAYON_MOTO             = 14;    // rayon de collision d'une moto
+const FROTTEMENT_MUR         = 1.5;   // perte de vitesse au contact (proportion de v par seconde)
+const FROTTEMENT_MUR_IMPACT  = 5.0;   // perte supplémentaire si on tape le mur de face
+const MASSE_MOTO             = 1.0;   // masse identique pour les deux motos
+const POUSSEE_BASE           = 90;    // poussée minimale lors d'un choc (px/s)
+const FORCE_POUSSEE          = 1.3;   // poussée × différence de vitesse
+const PERTE_VITESSE_CHOC     = 0.10;  // chaque moto perd 10 % de sa vitesse au choc
+const AMORTI_POUSSEE         = 3.5;   // vitesse d'amortissement de la poussée (par seconde)
+const DELAI_ENTRE_CHOCS      = 0.25;  // s, évite d'empiler les chocs
+const DISTANCE_GRILLE        = 90;    // distance entre la grille de départ et la ligne
+const ECART_GRILLE           = 34;    // écart latéral des deux motos sur la grille
+
+// --- Simulation et rendu ---
+const PAS_SIMULATION   = 1 / 120;     // pas fixe : même physique quel que soit l'écran
+const TRAINEE_DUREE    = 0.7;         // s, la traînée s'estompe vite
+const TRAINEE_OPACITE  = 0.22;        // opacité maximale (très discrète)
+const TRAINEE_EPAISSEUR = 3;
+const COULEURS = ['#00f0ff', '#ff8a1f']; // joueur 1 cyan, joueur 2 orange
+
+// --- Réseau ---
+const PREFIXE_PEER        = 'motoslumiere-fr-v1-'; // préfixe unique au jeu pour les identifiants PeerJS
+const ALPHABET_CODE       = 'AFHJKLMOQRSUWXYZ';    // lettres faciles à dicter
+const ENVOIS_PAR_SECONDE  = 20;
+const INTERVALLE_PING_MS  = 500;
+const LISSAGE_ADVERSAIRE  = 8;        // force du lissage vers la position prédite (par seconde)
+const EXTRAPOLATION_MAX_S = 0.5;      // on n'extrapole jamais plus loin que ça
+const SEUIL_TELEPORTATION = 300;      // au-delà de cet écart (px), on recale d'un coup
+const DELAI_DECONNEXION_MS = 8000;    // silence total => adversaire considéré parti
+const COMPTE_A_REBOURS_MS = 4000;     // « Prêt ? » puis 3-2-1
+const LATENCE_DEBUG_MS    = 300;      // latence aller-retour simulée en mode debug
+
+// Serveurs TURN (relais) : à remplir si la connexion directe échoue sur certains
+// réseaux (4G, réseaux d'entreprise…). Laisser vide = configuration par défaut de
+// PeerJS (STUN Google + relais PeerJS). Exemple :
+// const SERVEURS_TURN = [
+//   { urls: 'turn:mon-serveur-turn.exemple:3478', username: 'utilisateur', credential: 'motdepasse' },
+// ];
+const SERVEURS_TURN = [];
+// Options supplémentaires de PeerJS (ex. son propre serveur : { host, port, path, secure }).
+const PEERJS_OPTIONS = {};
+
+/* =====================================================================
+   2. CIRCUIT — spline fermée, projection, points le long de la piste
+   ===================================================================== */
+
+// Points de contrôle de la ligne centrale (sens de course).
+// Ligne droite du bas → virage à droite → chicane → haut → épingle → retour.
+const POINTS_CONTROLE = [
+  [700, 1700], [1500, 1700], [2300, 1700],            // grande ligne droite (départ)
+  [2750, 1600], [2900, 1300],                         // grand virage à gauche
+  [2700, 1100], [2900, 850], [2750, 600],             // chicane
+  [2600, 320], [2200, 250], [1600, 270],              // courbe du haut
+  [1250, 350], [1200, 550], [1450, 700],              // épingle
+  [1950, 720], [2250, 900], [2150, 1150],             // enchaînement droite-gauche
+  [1700, 1250], [1000, 1200], [500, 1050],            // retour
+  [300, 1300], [400, 1600],                           // dernier virage
+];
+const POINT_DEPART = [1100, 1700];  // la ligne de départ/arrivée est ici
+const SUBDIVISIONS = 24;
+
+function catmullRom(p0, p1, p2, p3, t) {
+  const t2 = t * t, t3 = t2 * t;
+  const f = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+  return [f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])];
+}
+
+const Circuit = (() => {
+  const P = POINTS_CONTROLE, n = P.length;
+  let pts = [];
+  for (let i = 0; i < n; i++) {
+    const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
+    for (let k = 0; k < SUBDIVISIONS; k++) pts.push(catmullRom(p0, p1, p2, p3, k / SUBDIVISIONS));
+  }
+  // On fait commencer la liste sur la ligne de départ : s = 0 à cet endroit.
+  let iDep = 0, dMin = Infinity;
+  pts.forEach((p, i) => { const d = Math.hypot(p[0] - POINT_DEPART[0], p[1] - POINT_DEPART[1]); if (d < dMin) { dMin = d; iDep = i; } });
+  pts = pts.slice(iDep).concat(pts.slice(0, iDep));
+
+  const N = pts.length;
+  const xs = new Float64Array(N), ys = new Float64Array(N), lon = new Float64Array(N), cum = new Float64Array(N);
+  let L = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < N; i++) { xs[i] = pts[i][0]; ys[i] = pts[i][1]; }
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N;
+    lon[i] = Math.hypot(xs[j] - xs[i], ys[j] - ys[i]);
+    cum[i] = L; L += lon[i];
+    minX = Math.min(minX, xs[i]); maxX = Math.max(maxX, xs[i]);
+    minY = Math.min(minY, ys[i]); maxY = Math.max(maxY, ys[i]);
+  }
+  const chemin = new Path2D();
+  chemin.moveTo(xs[0], ys[0]);
+  for (let i = 1; i < N; i++) chemin.lineTo(xs[i], ys[i]);
+  chemin.closePath();
+  const m = LARGEUR_PISTE / 2;
+  return { N, xs, ys, lon, cum, L, chemin, minX: minX - m, minY: minY - m, maxX: maxX + m, maxY: maxY + m };
+})();
+
+// Point le plus proche de (x, y) sur la ligne centrale + abscisse curviligne s.
+function projeter(x, y) {
+  const { N, xs, ys, lon, cum } = Circuit;
+  let best = 0, bd2 = Infinity, bt = 0, bpx = 0, bpy = 0;
+  for (let i = 0; i < N; i++) {
+    const j = i + 1 === N ? 0 : i + 1;
+    const ax = xs[i], ay = ys[i], dx = xs[j] - ax, dy = ys[j] - ay;
+    let t = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = ax + dx * t, py = ay + dy * t;
+    const d2 = (x - px) * (x - px) + (y - py) * (y - py);
+    if (d2 < bd2) { bd2 = d2; best = i; bt = t; bpx = px; bpy = py; }
+  }
+  return { px: bpx, py: bpy, dist: Math.sqrt(bd2), s: cum[best] + bt * lon[best] };
+}
+
+// Position et direction de la piste à l'abscisse s.
+function pointA(s) {
+  const { N, xs, ys, lon, cum, L } = Circuit;
+  s = ((s % L) + L) % L;
+  for (let i = 0; i < N; i++) {
+    if (cum[i] + lon[i] >= s) {
+      const j = (i + 1) % N, t = (s - cum[i]) / lon[i];
+      return { x: xs[i] + (xs[j] - xs[i]) * t, y: ys[i] + (ys[j] - ys[i]) * t,
+               a: Math.atan2(ys[j] - ys[i], xs[j] - xs[i]) };
+    }
+  }
+  return { x: xs[0], y: ys[0], a: 0 };
+}
+
+/* =====================================================================
+   3. PHYSIQUE — motos, murs, chocs entre motos
+   ===================================================================== */
+
+const borne = (v, a, b) => v < a ? a : v > b ? b : v;
+const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+const AUCUNE_COMMANDE = { gauche: false, droite: false, haut: false, bas: false, boost: false };
+
+function nouvelleMoto(slot) {
+  const m = { slot, x: 0, y: 0, a: 0, v: 0, w: 0, jauge: 1, fb: 0, boostActif: false,
+    kx: 0, ky: 0, progres: 0, sPrec: 0, arrivee: false, contactMur: 0, cooldownChoc: 0,
+    dernierChoc: -1e9, traine: [], tTraine: 0, cam: null };
+  placerSurGrille(m);
+  return m;
+}
+
+function placerSurGrille(m) {
+  const p = pointA(Circuit.L - DISTANCE_GRILLE);
+  const lat = m.slot === 0 ? ECART_GRILLE : -ECART_GRILLE; // joueur 1 à gauche, joueur 2 à droite
+  m.x = p.x + Math.sin(p.a) * lat;
+  m.y = p.y - Math.cos(p.a) * lat;
+  m.a = p.a; m.v = 0; m.w = 0; m.jauge = 1; m.fb = 0; m.boostActif = false;
+  m.kx = 0; m.ky = 0; m.arrivee = false; m.contactMur = 0; m.cooldownChoc = 0;
+  m.traine = []; m.cam = null;
+  const pr = projeter(m.x, m.y);
+  m.sPrec = pr.s;
+  m.progres = pr.s > Circuit.L / 2 ? pr.s - Circuit.L : pr.s; // légèrement négatif : derrière la ligne
+}
+
+// Avance une moto d'un pas fixe dt selon les commandes.
+function avancerMoto(m, cmd, dt, maintenant) {
+  // Rotation douce et continue (un peu réduite à très basse vitesse)
+  const facteurRot = ROTATION_MIN_FACTEUR + (1 - ROTATION_MIN_FACTEUR) * Math.min(1, m.v / VITESSE_CROISIERE);
+  const sens = (cmd.droite ? 1 : 0) - (cmd.gauche ? 1 : 0);
+  m.w = sens * VITESSE_ROTATION * facteurRot;
+  m.a += m.w * dt;
+
+  // Boost : jauge qui se vide / se recharge, effet qui monte et descend progressivement
+  if (m.boostActif) { if (!cmd.boost || m.jauge <= 0) m.boostActif = false; }
+  else if (cmd.boost && m.jauge >= SEUIL_REACTIVATION_BOOST) m.boostActif = true;
+  m.jauge = m.boostActif ? Math.max(0, m.jauge - dt / DUREE_BOOST) : Math.min(1, m.jauge + dt / DUREE_RECHARGE_BOOST);
+  m.fb += borne((m.boostActif ? 1 : 0) - m.fb, -RAMPE_BOOST * dt, RAMPE_BOOST * dt);
+
+  // Vitesse : on tend vers une vitesse cible
+  const gaz = cmd.haut || m.boostActif;
+  const cible = gaz ? VITESSE_CROISIERE * (1 + BONUS_BOOST * m.fb) : 0;
+  if (cmd.bas) m.v = Math.max(0, m.v - FREINAGE * dt);
+  else if (m.v < cible) m.v = Math.min(cible, m.v + (ACCELERATION + ACCELERATION_BOOST * m.fb) * dt);
+  else if (m.v > cible) m.v = Math.max(cible, m.v - (gaz ? DECELERATION_FIN_BOOST : DECELERATION_ROUE_LIBRE) * dt);
+
+  // Déplacement (vitesse propre + poussée reçue lors d'un choc)
+  m.x += (Math.cos(m.a) * m.v + m.kx) * dt;
+  m.y += (Math.sin(m.a) * m.v + m.ky) * dt;
+  const amorti = Math.exp(-AMORTI_POUSSEE * dt);
+  m.kx *= amorti; m.ky *= amorti;
+  m.cooldownChoc -= dt;
+  m.contactMur = Math.max(0, m.contactMur - dt);
+
+  // Murs : on ne traverse pas, on glisse, et on perd de la vitesse proportionnellement à v
+  const pr = projeter(m.x, m.y);
+  const limite = LARGEUR_PISTE / 2 - RAYON_MOTO;
+  if (pr.dist > limite) {
+    const nx = (m.x - pr.px) / pr.dist, ny = (m.y - pr.py) / pr.dist;
+    m.x = pr.px + nx * limite; m.y = pr.py + ny * limite;
+    const impact = Math.abs(Math.cos(m.a) * nx + Math.sin(m.a) * ny); // 0 = on frôle, 1 = de face
+    m.v *= Math.max(0, 1 - (FROTTEMENT_MUR + FROTTEMENT_MUR_IMPACT * impact) * dt);
+    const kn = m.kx * nx + m.ky * ny;
+    if (kn > 0) { m.kx -= kn * nx; m.ky -= kn * ny; }
+    m.contactMur = 0.15;
+  }
+
+  // Progression le long du tour (gère le passage de s = L à s = 0)
+  let ds = pr.s - m.sPrec;
+  if (ds < -Circuit.L / 2) ds += Circuit.L;
+  if (ds > Circuit.L / 2) ds -= Circuit.L;
+  m.progres += ds; m.sPrec = pr.s;
+
+  ajouterTraine(m, dt, maintenant);
+}
+
+function ajouterTraine(m, dt, maintenant) {
+  m.tTraine += dt;
+  if (m.tTraine >= 1 / 40) { m.tTraine = 0; m.traine.push({ x: m.x, y: m.y, t: maintenant }); }
+  while (m.traine.length && maintenant - m.traine[0].t > TRAINEE_DUREE * 1000) m.traine.shift();
+}
+
+// Choc entre motos : appliqué UNIQUEMENT à ma moto (l'adversaire fait de même chez lui).
+// Celui qui va le plus vite pousse davantage l'autre ; les deux perdent un peu de vitesse.
+function chocMotos(moi, adv) {
+  const dx = moi.x - adv.x, dy = moi.y - adv.y, d = Math.hypot(dx, dy), dMin = 2 * RAYON_MOTO;
+  if (d >= dMin) return;
+  let nx, ny;
+  if (d < 1e-3) { nx = -Math.sin(moi.a); ny = Math.cos(moi.a); } else { nx = dx / d; ny = dy / d; }
+  const recouvrement = dMin - d;           // on se sépare de la moitié (l'autre fait l'autre moitié)
+  moi.x += nx * recouvrement * 0.5; moi.y += ny * recouvrement * 0.5;
+  if (moi.cooldownChoc > 0) return;
+  const ecart = Math.max(0, adv.v - moi.v); // l'élan de l'autre en plus du mien
+  const impulsion = (POUSSEE_BASE + FORCE_POUSSEE * ecart) * (MASSE_MOTO / MASSE_MOTO);
+  moi.kx += nx * impulsion; moi.ky += ny * impulsion;
+  moi.v *= 1 - PERTE_VITESSE_CHOC;
+  moi.cooldownChoc = DELAI_ENTRE_CHOCS;
+  moi.dernierChoc = performance.now();
+  jeu.nbChocs++;
+}
+
+/* =====================================================================
+   4. RÉSEAU — PeerJS, ping/horloge, états, messages fiables
+   ===================================================================== */
+
+const Reseau = {
+  peer: null, conn: null, estHote: false, code: '',
+  latenceDebug: 0,             // latence aller-retour simulée (ms), 0 = désactivée
+  rtt: null,                   // ping lissé (ms)
+  decalage: 0,                 // horloge adverse − mon horloge (ms)
+  echantillons: [],            // mesures {rtt, decalage}
+  dernierRecu: 0, dernierPing: 0, dernierEnvoiEtat: 0,
+  seq: 0, dernierSeqAdv: -1,
+  fid: 0, enAttente: new Map(), recus: new Set(),
+  minuteur: null, fermetureVolontaire: false, delaiConnexion: null,
+};
+
+function optionsPeer() {
+  const o = Object.assign({ debug: 0 }, PEERJS_OPTIONS);
+  if (SERVEURS_TURN.length) o.config = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, ...SERVEURS_TURN] };
+  return o;
+}
+
+function genererCode() {
+  let c = '';
+  for (let i = 0; i < 4; i++) c += ALPHABET_CODE[Math.floor(Math.random() * ALPHABET_CODE.length)];
+  return c;
+}
+
+// Envoi brut (avec latence artificielle en mode debug : moitié à l'aller, moitié au retour, + gigue)
+function envoyer(msg) {
+  const c = Reseau.conn;
+  if (!c || !c.open) return;
+  const go = () => { try { if (c.open) c.send(msg); } catch (e) { /* canal fermé */ } };
+  if (Reseau.latenceDebug > 0) setTimeout(go, Math.max(0, Reseau.latenceDebug / 2 + (Math.random() - 0.5) * 30));
+  else go();
+}
+
+// Envoi « fiable » : renvoyé tant que l'autre n'a pas accusé réception (le canal ne l'est pas).
+function envoyerFiable(msg) {
+  msg.fid = ++Reseau.fid;
+  Reseau.enAttente.set(msg.fid, { msg, t: performance.now() });
+  envoyer(msg);
+}
+
+function demarrerMinuteurReseau() {
+  clearInterval(Reseau.minuteur);
+  Reseau.minuteur = setInterval(() => {
+    const now = performance.now();
+    if (now - Reseau.dernierPing >= INTERVALLE_PING_MS) { Reseau.dernierPing = now; envoyer({ t: 'ping', c: now }); }
+    const delaiRenvoi = Math.max(400, (Reseau.rtt || 300) * 1.5);
+    for (const att of Reseau.enAttente.values()) if (now - att.t > delaiRenvoi) { att.t = now; envoyer(att.msg); }
+    if (Reseau.dernierRecu && now - Reseau.dernierRecu > DELAI_DECONNEXION_MS) adversaireParti("Plus aucune nouvelle de ton adversaire depuis quelques secondes.");
+  }, 100);
+}
+
+function brancherConnexion(c) {
+  c.on('open', () => {
+    clearTimeout(Reseau.delaiConnexion);
+    Reseau.conn = c;
+    Reseau.dernierRecu = performance.now();
+    demarrerMinuteurReseau();
+    if (!Reseau.estHote) {
+      majSalon('Connecté ! Préparation de la course');
+      envoyerFiable({ t: 'hello', nom: jeu.nomMoi });
+    } else {
+      majSalon('Adversaire trouvé ! Préparation de la course');
+    }
+  });
+  c.on('data', recevoir);
+  c.on('close', () => adversaireParti("Ton adversaire a quitté la partie."));
+  c.on('error', (e) => console.warn('Erreur de connexion', e));
+}
+
+function recevoir(m) {
+  const now = performance.now();
+  Reseau.dernierRecu = now;
+  if (!m || typeof m !== 'object') return;
+  if (m.t !== 'ack' && m.fid !== undefined) {  // message fiable : accusé + anti-doublon
+    envoyer({ t: 'ack', af: m.fid });
+    if (Reseau.recus.has(m.fid)) return;
+    Reseau.recus.add(m.fid);
+  }
+  switch (m.t) {
+    case 'ping': envoyer({ t: 'pong', c: m.c, s: performance.now() }); break;
+    case 'pong': {
+      const rtt = now - m.c;
+      const dec = m.s + rtt / 2 - now;          // horloge adverse − la mienne
+      Reseau.echantillons.push({ rtt, dec });
+      if (Reseau.echantillons.length > 15) Reseau.echantillons.shift();
+      // Le décalage le plus fiable est celui mesuré avec le plus petit aller-retour
+      let meilleur = Reseau.echantillons[0];
+      for (const e of Reseau.echantillons) if (e.rtt < meilleur.rtt) meilleur = e;
+      Reseau.decalage = meilleur.dec;
+      Reseau.rtt = Reseau.rtt === null ? rtt : Reseau.rtt * 0.8 + rtt * 0.2;
+      break;
+    }
+    case 'ack': Reseau.enAttente.delete(m.af); break;
+    case 'e':                                   // état de la moto adverse
+      if (m.r !== jeu.idCourse) return;
+      if (m.q <= Reseau.dernierSeqAdv) return;  // paquet plus ancien que le dernier reçu : ignoré
+      Reseau.dernierSeqAdv = m.q;
+      jeu.etatAdv = m;
+      break;
+    case 'hello':
+      jeu.nomAdv = String(m.nom || 'Adversaire').slice(0, 14);
+      if (Reseau.estHote) { envoyerFiable({ t: 'hello', nom: jeu.nomMoi }); preparerDuo(); attendreSynchroPuisLancer(); }
+      else preparerDuo();
+      break;
+    case 'depart':
+      if (!Reseau.estHote) lancerCourseLocale(m.at - Reseau.decalage, m.r);
+      break;
+    case 'arrivee':
+      if (m.r === jeu.idCourse) { jeu.tempsAdv = m.temps; verifierFinCourse(); }
+      break;
+    case 'rejouer':
+      if (m.r === jeu.idCourse) { jeu.rejouerAdv = true; majResultats(); verifierRejouer(); }
+      break;
+    case 'pleine':
+      quitterReseau();
+      afficherMenu("Cette partie est déjà complète.");
+      break;
+    case 'bye': adversaireParti("Ton adversaire a quitté la partie."); break;
+  }
+}
+
+function envoyerEtat(now) {
+  if (!Reseau.conn || now - Reseau.dernierEnvoiEtat < 1000 / ENVOIS_PAR_SECONDE) return;
+  Reseau.dernierEnvoiEtat = now;
+  const m = jeu.moi, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
+  envoyer({ t: 'e', q: ++Reseau.seq, ts: now, r: jeu.idCourse,
+    x: r1(m.x), y: r1(m.y), a: r3(m.a), v: r1(m.v), w: r3(m.w), kx: r1(m.kx), ky: r1(m.ky),
+    j: r3(m.jauge), fb: r3(m.fb), b: m.boostActif ? 1 : 0, p: r1(m.progres), f: m.arrivee ? 1 : 0 });
+}
+
+// Hôte : on attend quelques mesures de ping (décalage d'horloge fiable) avant le départ.
+function attendreSynchroPuisLancer() {
+  const t0 = performance.now();
+  const verif = () => {
+    if (jeu.mode !== 'duo') return;
+    if (Reseau.echantillons.length >= 3 && performance.now() - t0 > 1200) lancerCourseHote();
+    else setTimeout(verif, 100);
+  };
+  verif();
+}
+
+function lancerCourseHote() {
+  const r = jeu.idCourse + 1;
+  const at = performance.now() + COMPTE_A_REBOURS_MS;  // instant absolu du départ (horloge de l'hôte)
+  envoyerFiable({ t: 'depart', at, r });
+  lancerCourseLocale(at, r);
+}
+
+function creerPartie() {
+  Reseau.estHote = true;
+  Reseau.code = genererCode();
+  const peer = new Peer(PREFIXE_PEER + Reseau.code, optionsPeer());
+  Reseau.peer = peer;
+  afficherSalon(true);
+  peer.on('open', () => {
+    $('salon-code').textContent = Reseau.code;
+    $('salon-lien').value = lienPartie(Reseau.code);
+    majSalon("En attente de ton adversaire");
+  });
+  peer.on('connection', (c) => {
+    if (Reseau.conn) {  // déjà un adversaire : on refuse poliment
+      c.on('open', () => { c.send({ t: 'pleine' }); setTimeout(() => c.close(), 500); });
+      return;
+    }
+    brancherConnexion(c);
+  });
+  peer.on('error', (e) => {
+    if (e.type === 'unavailable-id') { peer.destroy(); creerPartie(); return; } // code déjà pris : on en tire un autre
+    erreurReseau(e);
+  });
+  peer.on('disconnected', () => { if (!Reseau.conn && !peer.destroyed) try { peer.reconnect(); } catch (e) {} });
+}
+
+function rejoindrePartie(code) {
+  Reseau.estHote = false;
+  Reseau.code = code;
+  const peer = new Peer(optionsPeer());
+  Reseau.peer = peer;
+  afficherSalon(false);
+  majSalon('Connexion à la partie ' + code);
+  peer.on('open', () => {
+    const c = peer.connect(PREFIXE_PEER + code, { reliable: false, serialization: 'json' });
+    brancherConnexion(c);
+    Reseau.delaiConnexion = setTimeout(() => {
+      if (!Reseau.conn) erreurReseau({ type: 'delai' });
+    }, 15000);
+  });
+  peer.on('error', erreurReseau);
+}
+
+function erreurReseau(e) {
+  console.warn('PeerJS :', e && e.type, e);
+  if (jeu.mode === 'duo') {
+    // Perdre le serveur de mise en relation n'est pas grave une fois la liaison directe établie
+    if (Reseau.conn && Reseau.conn.open) return;
+    adversaireParti("La connexion a été interrompue."); return;
+  }
+  const messages = {
+    'peer-unavailable': "Partie introuvable : vérifie le code (ou la partie a été fermée).",
+    'network': "Impossible de joindre le serveur de mise en relation. Vérifie ta connexion internet.",
+    'server-error': "Le serveur de mise en relation ne répond pas. Réessaie dans un instant.",
+    'browser-incompatible': "Ton navigateur ne gère pas WebRTC. Essaie Chrome, Firefox ou Edge.",
+    'delai': "La connexion directe n'a pas pu s'établir (réseau trop restrictif ?). Réessaie, ou ajoute un serveur TURN.",
+  };
+  quitterReseau();
+  afficherMenu(messages[e && e.type] || "Erreur réseau : " + ((e && e.type) || 'inconnue'));
+}
+
+function quitterReseau() {
+  Reseau.fermetureVolontaire = true;
+  clearInterval(Reseau.minuteur);
+  clearTimeout(Reseau.delaiConnexion);
+  try { if (Reseau.conn) Reseau.conn.close(); } catch (e) {}
+  try { if (Reseau.peer) Reseau.peer.destroy(); } catch (e) {}
+  Object.assign(Reseau, { peer: null, conn: null, rtt: null, decalage: 0, echantillons: [],
+    dernierRecu: 0, dernierSeqAdv: -1, enAttente: new Map(), recus: new Set() });
+  setTimeout(() => { Reseau.fermetureVolontaire = false; }, 0);
+}
+
+function adversaireParti(texte) {
+  if (Reseau.fermetureVolontaire || jeu.mode === 'menu' || jeu.mode === 'deconnecte') return;
+  if (jeu.mode !== 'duo') {               // encore au salon
+    quitterReseau();
+    afficherMenu(texte);
+    return;
+  }
+  jeu.mode = 'deconnecte';
+  quitterReseau();
+  cacher('ecran-resultats');
+  $('alerte-titre').textContent = 'Adversaire déconnecté';
+  $('alerte-texte').textContent = texte;
+  montrer('ecran-alerte');
+}
+
+/* =====================================================================
+   ÉTAT DU JEU ET BOUCLE PRINCIPALE
+   ===================================================================== */
+
+const jeu = {
+  mode: 'menu',          // 'menu' | 'salon' | 'solo' | 'duo' | 'deconnecte'
+  phase: 'attente',      // 'attente' | 'compte' | 'course'
+  moi: null, adv: null, etatAdv: null,
+  slotMoi: 0, nomMoi: 'Pilote', nomAdv: 'Adversaire',
+  idCourse: 0, departA: 0, monTemps: null, tempsAdv: null,
+  rejouerMoi: false, rejouerAdv: false, nbChocs: 0,
+};
+
+function preparerDuo() {
+  if (jeu.mode === 'duo') return;
+  jeu.mode = 'duo';
+  jeu.slotMoi = Reseau.estHote ? 0 : 1;
+  jeu.moi = nouvelleMoto(jeu.slotMoi);
+  jeu.adv = nouvelleMoto(1 - jeu.slotMoi);
+  jeu.phase = 'attente';
+  cacherEcrans();
+  montrer('btn-quitter');
+}
+
+function lancerSolo() {
+  jeu.mode = 'solo';
+  jeu.slotMoi = 0;
+  jeu.adv = null; jeu.etatAdv = null;
+  jeu.moi = nouvelleMoto(0);
+  cacherEcrans();
+  montrer('btn-quitter');
+  lancerCourseLocale(performance.now() + COMPTE_A_REBOURS_MS, jeu.idCourse + 1);
+}
+
+// Démarre (ou redémarre) une course dont le départ est à l'instant local departA.
+function lancerCourseLocale(departA, idCourse) {
+  if (jeu.mode !== 'duo' && jeu.mode !== 'solo') return;
+  jeu.idCourse = idCourse;
+  jeu.departA = departA;
+  jeu.phase = 'compte';
+  jeu.monTemps = null; jeu.tempsAdv = null;
+  jeu.rejouerMoi = false; jeu.rejouerAdv = false;
+  jeu.etatAdv = null;
+  placerSurGrille(jeu.moi);
+  if (jeu.adv) placerSurGrille(jeu.adv);
+  cacher('ecran-resultats');
+  if (document.activeElement) document.activeElement.blur();
+}
+
+function pasSimulation(dt, now) {
+  if (jeu.mode !== 'solo' && jeu.mode !== 'duo') return;
+  if (jeu.phase === 'compte' && now >= jeu.departA) jeu.phase = 'course';
+  const enCourse = jeu.phase === 'course' && !jeu.moi.arrivee;
+  avancerMoto(jeu.moi, enCourse ? touches : AUCUNE_COMMANDE, dt, now);
+
+  if (jeu.mode === 'duo') {
+    majAdversaire(dt, now);
+    if (jeu.phase === 'course' && jeu.etatAdv) chocMotos(jeu.moi, jeu.adv);
+  }
+
+  // Arrivée : temps mesuré depuis le départ synchronisé
+  if (enCourse && jeu.moi.progres >= Circuit.L) {
+    jeu.moi.arrivee = true;
+    jeu.monTemps = now - jeu.departA;
+    if (jeu.mode === 'duo') envoyerFiable({ t: 'arrivee', temps: jeu.monTemps, r: jeu.idCourse });
+    verifierFinCourse();
+  }
+}
+
+// Affichage de l'adversaire : extrapolation (dead reckoning) puis lissage.
+function majAdversaire(dt, now) {
+  const adv = jeu.adv, e = jeu.etatAdv;
+  if (!e) { ajouterTraine(adv, dt, now); return; }
+  // Âge de l'état reçu ≈ demi-latence + temps écoulé depuis la réception
+  const age = borne((now - (e.ts - Reseau.decalage)) / 1000, 0, EXTRAPOLATION_MAX_S);
+  const pa = e.a + e.w * age;
+  let px, py;
+  if (Math.abs(e.w) > 1e-3) {   // trajectoire en arc de cercle si l'adversaire tournait
+    px = e.x + (e.v / e.w) * (Math.sin(pa) - Math.sin(e.a));
+    py = e.y - (e.v / e.w) * (Math.cos(pa) - Math.cos(e.a));
+  } else {
+    px = e.x + Math.cos(e.a) * e.v * age;
+    py = e.y + Math.sin(e.a) * e.v * age;
+  }
+  px += e.kx * age; py += e.ky * age;
+  const pr = projeter(px, py), limite = LARGEUR_PISTE / 2 - RAYON_MOTO;
+  if (pr.dist > limite) { px = pr.px + (px - pr.px) / pr.dist * limite; py = pr.py + (py - pr.py) / pr.dist * limite; }
+
+  adv.v = e.v; adv.w = e.w; adv.jauge = e.j; adv.fb = e.fb; adv.boostActif = !!e.b; adv.progres = e.p; adv.arrivee = !!e.f;
+  const ex = px - adv.x, ey = py - adv.y;
+  if (ex * ex + ey * ey > SEUIL_TELEPORTATION * SEUIL_TELEPORTATION) {
+    adv.x = px; adv.y = py; adv.a = pa; adv.traine = [];
+  } else {
+    // On avance avec sa propre vitesse, puis on corrige en douceur vers la position prédite
+    adv.a += e.w * dt;
+    adv.x += Math.cos(adv.a) * adv.v * dt;
+    adv.y += Math.sin(adv.a) * adv.v * dt;
+    const k = 1 - Math.exp(-LISSAGE_ADVERSAIRE * dt);
+    adv.x += (px - adv.x) * k; adv.y += (py - adv.y) * k;
+    adv.a += angleDiff(pa, adv.a) * k;
+  }
+  ajouterTraine(adv, dt, now);
+}
+
+function verifierFinCourse() {
+  if (jeu.monTemps === null) return;
+  if (jeu.mode === 'solo' || jeu.tempsAdv !== null) afficherResultats();
+}
+
+function verifierRejouer() {
+  if (jeu.rejouerMoi && jeu.rejouerAdv && Reseau.estHote) lancerCourseHote();
+}
+
+let dernierT = performance.now(), accumulateur = 0;
+function boucle(t) {
+  requestAnimationFrame(boucle);
+  let dt = (t - dernierT) / 1000;
+  dernierT = t;
+  if (dt > 0.25) dt = 0.25;           // onglet en arrière-plan : on ne rattrape pas des secondes
+  accumulateur += dt;
+  const now = performance.now();
+  while (accumulateur >= PAS_SIMULATION) { pasSimulation(PAS_SIMULATION, now); accumulateur -= PAS_SIMULATION; }
+  if (jeu.mode === 'duo') envoyerEtat(now);
+  rendu(now);
+}
+
+/* =====================================================================
+   5. RENDU — écran partagé, piste néon, motos, traînées, HUD
+   ===================================================================== */
+
+const canvas = document.getElementById('jeu');
+const ctx = canvas.getContext('2d');
+let dpr = 1, miniCarte = null;
+
+function redimensionner() {
+  dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(innerWidth * dpr);
+  canvas.height = Math.round(innerHeight * dpr);
+  construireMiniCarte();
+}
+
+function construireMiniCarte() {
+  const W = 200, H = 130, marge = 10;
+  const c = document.createElement('canvas');
+  c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext('2d');
+  const sc = Math.min((W - 2 * marge) / (Circuit.maxX - Circuit.minX), (H - 2 * marge) / (Circuit.maxY - Circuit.minY));
+  const ox = (W - (Circuit.maxX - Circuit.minX) * sc) / 2, oy = (H - (Circuit.maxY - Circuit.minY) * sc) / 2;
+  const vers = (x, y) => [(ox + (x - Circuit.minX) * sc) * dpr, (oy + (y - Circuit.minY) * sc) * dpr];
+  g.fillStyle = 'rgba(5, 8, 22, 0.75)';
+  g.strokeStyle = 'rgba(180, 155, 255, 0.35)';
+  g.lineWidth = dpr;
+  g.beginPath(); g.roundRect(0.5 * dpr, 0.5 * dpr, (W - 1) * dpr, (H - 1) * dpr, 8 * dpr); g.fill(); g.stroke();
+  g.beginPath();
+  for (let i = 0; i <= Circuit.N; i++) { const [x, y] = vers(Circuit.xs[i % Circuit.N], Circuit.ys[i % Circuit.N]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.strokeStyle = 'rgba(180, 155, 255, 0.75)'; g.lineWidth = 3 * dpr; g.lineJoin = 'round'; g.stroke();
+  const [dx, dy] = vers(Circuit.xs[0], Circuit.ys[0]);
+  g.fillStyle = '#fff'; g.fillRect(dx - 1.5 * dpr, dy - 5 * dpr, 3 * dpr, 10 * dpr);
+  miniCarte = { canvas: c, W, H, vers };
+}
+
+function rendu(now) {
+  const W = canvas.width, H = canvas.height;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#04050a';
+  ctx.fillRect(0, 0, W, H);
+  if (jeu.mode === 'menu' || !jeu.moi) return;
+
+  const duo = !!jeu.adv;
+  const vues = duo
+    ? [{ x: 0, w: W / 2, moto: jeu.moi, estMoi: true }, { x: W / 2, w: W / 2, moto: jeu.adv, estMoi: false }]
+    : [{ x: 0, w: W, moto: jeu.moi, estMoi: true }];
+  for (const v of vues) { dessinerVue(v, H, now); dessinerHUD(v, H, now); }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (duo) {   // séparation lumineuse
+    ctx.fillStyle = 'rgba(180, 155, 255, 0.5)';
+    ctx.fillRect(W / 2 - dpr, 0, 2 * dpr, H);
+  }
+  dessinerCompteARebours(now, W, H);
+  if (duo) dessinerPing(W, H);
+}
+
+function dessinerVue(v, H, now) {
+  const m = v.moto;
+  // Caméra : suit la moto avec un peu d'avance, dézoome légèrement avec la vitesse
+  const avance = 0.3 * m.v;
+  const cx = m.x + Math.cos(m.a) * avance, cy = m.y + Math.sin(m.a) * avance;
+  if (!m.cam) m.cam = { x: cx, y: cy };
+  m.cam.x += (cx - m.cam.x) * 0.12; m.cam.y += (cy - m.cam.y) * 0.12;
+  const zoom = (H / 1000) * (1 - 0.18 * Math.min(1, m.v / VITESSE_MAX));
+
+  ctx.save();
+  ctx.beginPath(); ctx.rect(v.x, 0, v.w, H); ctx.clip();
+  ctx.translate(v.x + v.w / 2, H / 2);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-m.cam.x, -m.cam.y);
+
+  // Quadrillage de fond (seulement la zone visible)
+  const demiL = v.w / 2 / zoom, demiH = H / 2 / zoom, pasG = 120;
+  const x0 = Math.floor((m.cam.x - demiL) / pasG) * pasG, x1 = m.cam.x + demiL;
+  const y0 = Math.floor((m.cam.y - demiH) / pasG) * pasG, y1 = m.cam.y + demiH;
+  ctx.beginPath();
+  for (let x = x0; x <= x1; x += pasG) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+  for (let y = y0; y <= y1; y += pasG) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+  ctx.strokeStyle = 'rgba(70, 90, 170, 0.13)'; ctx.lineWidth = 1.5 / zoom; ctx.stroke();
+
+  // Piste : halo, bord lumineux, surface, pointillés centraux
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const piste = Circuit.chemin;
+  ctx.strokeStyle = 'rgba(150, 110, 255, 0.08)'; ctx.lineWidth = LARGEUR_PISTE + 44; ctx.stroke(piste);
+  ctx.strokeStyle = 'rgba(150, 110, 255, 0.22)'; ctx.lineWidth = LARGEUR_PISTE + 16; ctx.stroke(piste);
+  ctx.strokeStyle = '#c9b8ff';                   ctx.lineWidth = LARGEUR_PISTE + 5;  ctx.stroke(piste);
+  ctx.strokeStyle = '#0a0d1c';                   ctx.lineWidth = LARGEUR_PISTE;      ctx.stroke(piste);
+  ctx.setLineDash([30, 40]);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)'; ctx.lineWidth = 3; ctx.stroke(piste);
+  ctx.setLineDash([]);
+
+  dessinerLigneDepart();
+
+  // Traînées (décoratives), puis ma moto, puis l'adversaire TOUJOURS au premier plan
+  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+  for (const mo of motos) dessinerTraine(mo, now);
+  dessinerMoto(jeu.moi, COULEURS[jeu.slotMoi], null, now);
+  if (jeu.adv) dessinerMoto(jeu.adv, COULEURS[1 - jeu.slotMoi], v.estMoi ? jeu.nomAdv : null, now);
+  ctx.restore();
+}
+
+function dessinerLigneDepart() {
+  const p = pointA(0), c = 10;
+  ctx.save();
+  ctx.translate(p.x, p.y); ctx.rotate(p.a);
+  for (let i = 0; i < LARGEUR_PISTE / c; i++) {
+    for (let r = 0; r < 2; r++) {
+      ctx.fillStyle = (i + r) % 2 ? 'rgba(255,255,255,0.85)' : 'rgba(20,20,30,0.9)';
+      ctx.fillRect(-c + r * c, -LARGEUR_PISTE / 2 + i * c, c, c);
+    }
+  }
+  // Repères de la grille de départ
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+  for (const lat of [ECART_GRILLE, -ECART_GRILLE]) {
+    ctx.strokeRect(-DISTANCE_GRILLE - 18, -lat - 14, 36, 28);
+  }
+  ctx.restore();
+}
+
+function dessinerTraine(m, now) {
+  const tr = m.traine;
+  if (tr.length < 2) return;
+  const coul = COULEURS[m.slot];
+  ctx.strokeStyle = coul; ctx.lineWidth = TRAINEE_EPAISSEUR; ctx.lineCap = 'round';
+  for (let i = 1; i < tr.length; i++) {
+    const vie = 1 - (now - tr[i].t) / (TRAINEE_DUREE * 1000);
+    if (vie <= 0) continue;
+    ctx.globalAlpha = TRAINEE_OPACITE * vie;
+    ctx.beginPath(); ctx.moveTo(tr[i - 1].x, tr[i - 1].y); ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function dessinerMoto(m, couleur, etiquette, now) {
+  ctx.save();
+  ctx.translate(m.x, m.y);
+  if (etiquette) {
+    ctx.font = 'bold 15px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.fillStyle = couleur;
+    ctx.fillText(etiquette, 0, -26);
+  }
+  ctx.rotate(m.a);
+  // Flamme de boost
+  if (m.fb > 0.02) {
+    const lg = 14 + 34 * m.fb * (0.85 + 0.15 * Math.sin(now / 30));
+    const gr = ctx.createLinearGradient(-16, 0, -16 - lg, 0);
+    gr.addColorStop(0, couleur); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gr; ctx.globalAlpha = 0.8;
+    ctx.beginPath(); ctx.moveTo(-15, -5); ctx.lineTo(-16 - lg, 0); ctx.lineTo(-15, 5); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+  // Étincelles quand on frotte un mur ou après un choc
+  if (m.contactMur > 0 || now - m.dernierChoc < 150) {
+    ctx.fillStyle = '#fff';
+    for (let i = 0; i < 4; i++) ctx.fillRect((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 24, 2, 2);
+  }
+  // Carrosserie
+  ctx.shadowColor = couleur; ctx.shadowBlur = 16;
+  ctx.fillStyle = couleur;
+  ctx.beginPath();
+  ctx.moveTo(19, 0); ctx.lineTo(7, -6.5); ctx.lineTo(-13, -6.5); ctx.lineTo(-16, 0); ctx.lineTo(-13, 6.5); ctx.lineTo(7, 6.5);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillRect(-9, -2.5, 15, 5);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(15, 0, 2, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function formaterTemps(ms) {
+  if (ms === null || ms === undefined) return '—';
+  const total = Math.max(0, ms) / 1000, min = Math.floor(total / 60), s = total - min * 60;
+  return min + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
+}
+
+function dessinerHUD(v, H, now) {
+  const u = dpr, m = v.moto, coul = COULEURS[m.slot];
+  const x0 = v.x, w = v.w;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.textBaseline = 'alphabetic';
+
+  // Nom + rôle
+  ctx.font = `600 ${15 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.fillStyle = coul;
+  ctx.beginPath(); ctx.arc(x0 + 24 * u, 28 * u, 6 * u, 0, Math.PI * 2); ctx.fill();
+  const nom = v.estMoi ? jeu.nomMoi + ' (toi)' : jeu.nomAdv;
+  ctx.fillText(nom, x0 + 38 * u, 33 * u);
+
+  // Mini-carte réduite si la moitié d'écran est étroite
+  const ech = miniCarte ? borne((w / u - 60) / (miniCarte.W * 2.2), 0.45, 1) : 1;
+  const largMini = miniCarte ? miniCarte.W * ech : 0, hautMini = miniCarte ? miniCarte.H * ech : 0;
+
+  // Progression du tour
+  const bx = x0 + 20 * u, by = 50 * u, bw = Math.max(60 * u, w - (largMini + 60) * u), bh = 8 * u;
+  const prog = borne(m.progres / Circuit.L, 0, 1);
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = coul; ctx.fillRect(bx, by, bw * prog, bh);
+  ctx.font = `${12 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.fillStyle = '#aab3d8';
+  ctx.fillText('Tour : ' + Math.round(prog * 100) + ' %', bx, by + 24 * u);
+
+  // Mini-carte avec les deux motos
+  if (miniCarte) {
+    const mx = x0 + w - (largMini + 16) * u, my = 16 * u;
+    ctx.drawImage(miniCarte.canvas, mx, my, largMini * u, hautMini * u);
+    const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+    for (const mo of motos) {
+      let [px, py] = miniCarte.vers(mo.x, mo.y);
+      px *= ech; py *= ech;
+      ctx.fillStyle = COULEURS[mo.slot];
+      ctx.shadowColor = COULEURS[mo.slot]; ctx.shadowBlur = 8 * u;
+      ctx.beginPath(); ctx.arc(mx + px, my + py, (mo === m ? 4.5 : 3.5) * u, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // Vitesse
+  const kmh = Math.round(m.v * 0.5);
+  ctx.textAlign = 'left';
+  ctx.font = `700 ${46 * u}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = coul; ctx.shadowBlur = 10 * u;
+  ctx.fillText(String(kmh), x0 + 22 * u, H - 52 * u);
+  ctx.shadowBlur = 0;
+  const lgV = ctx.measureText(String(kmh)).width;
+  ctx.font = `${14 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.fillStyle = '#aab3d8';
+  ctx.fillText('km/h', x0 + 28 * u + lgV, H - 52 * u);
+
+  // Jauge de boost
+  const gx = x0 + 22 * u, gy = H - 36 * u, gw = 200 * u, gh = 12 * u;
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(gx, gy, gw, gh);
+  ctx.fillStyle = m.boostActif ? '#fff' : (m.jauge >= SEUIL_REACTIVATION_BOOST ? coul : 'rgba(255,255,255,0.3)');
+  if (m.boostActif) { ctx.shadowColor = coul; ctx.shadowBlur = 14 * u; }
+  ctx.fillRect(gx, gy, gw * m.jauge, gh);
+  ctx.shadowBlur = 0;
+  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.fillStyle = '#aab3d8';
+  ctx.fillText('BOOST', gx + gw + 8 * u, gy + 10 * u);
+
+  // Bandeau d'arrivée dans la moitié concernée
+  const temps = v.estMoi ? jeu.monTemps : jeu.tempsAdv;
+  if (temps !== null && jeu.phase === 'course') {
+    ctx.textAlign = 'center';
+    ctx.font = `800 ${30 * u}px "Segoe UI", system-ui, sans-serif`;
+    ctx.fillStyle = '#fff'; ctx.shadowColor = coul; ctx.shadowBlur = 16 * u;
+    ctx.fillText('ARRIVÉE  ' + formaterTemps(temps), x0 + w / 2, H * 0.3);
+    ctx.shadowBlur = 0;
+    if (v.estMoi && jeu.mode === 'duo' && jeu.tempsAdv === null) {
+      ctx.font = `${15 * u}px "Segoe UI", system-ui, sans-serif`;
+      ctx.fillStyle = '#aab3d8';
+      ctx.fillText('En attente de ' + jeu.nomAdv + '…', x0 + w / 2, H * 0.3 + 30 * u);
+    }
+  } else if (jeu.phase === 'course' && jeu.monTemps === null) {
+    // Chrono en cours
+    ctx.textAlign = 'right';
+    ctx.font = `600 ${16 * u}px ui-monospace, Menlo, Consolas, monospace`;
+    ctx.fillStyle = '#dfe6ff';
+    if (v.estMoi) ctx.fillText(formaterTemps(now - jeu.departA), x0 + w - 18 * u, (hautMini + 40) * u);
+  }
+}
+
+function dessinerCompteARebours(now, W, H) {
+  const u = dpr;
+  let texte = null, taille = 120;
+  if (jeu.phase === 'attente') { texte = 'Synchronisation…'; taille = 36; }
+  else if (jeu.phase === 'compte') {
+    const reste = jeu.departA - now;
+    if (reste > 3000) { texte = 'PRÊT ?'; taille = 80; }
+    else texte = String(Math.ceil(reste / 1000));
+  } else if (jeu.phase === 'course' && now - jeu.departA < 900) { texte = 'PARTEZ !'; taille = 90; }
+  if (!texte) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${taille * u}px "Segoe UI", system-ui, sans-serif`;
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#b49bff'; ctx.shadowBlur = 30 * u;
+  ctx.fillText(texte, W / 2, H * 0.42);
+  ctx.shadowBlur = 0; ctx.textBaseline = 'alphabetic';
+}
+
+function dessinerPing(W, H) {
+  const u = dpr;
+  ctx.textAlign = 'center';
+  ctx.font = `${11 * u}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.fillStyle = 'rgba(200, 210, 240, 0.65)';
+  let t = 'ping ' + (Reseau.rtt === null ? '…' : Math.round(Reseau.rtt) + ' ms');
+  if (Reseau.latenceDebug) t += ' (dont ' + Reseau.latenceDebug + ' ms simulés)';
+  ctx.fillText(t, W / 2, H - 10 * u);
+}
+
+/* =====================================================================
+   6. INTERFACE — menus, clavier, boutons
+   ===================================================================== */
+
+const $ = (id) => document.getElementById(id);
+const montrer = (id) => $(id).classList.remove('cache');
+const cacher = (id) => $(id).classList.add('cache');
+function cacherEcrans() { ['ecran-menu', 'ecran-salon', 'ecran-resultats', 'ecran-alerte'].forEach(cacher); }
+
+const params = new URLSearchParams(location.search);
+
+function lienPartie(code) { return location.origin + location.pathname + '?partie=' + code; }
+
+function lirePseudo() {
+  const p = $('champ-pseudo').value.trim().slice(0, 14) || 'Pilote';
+  try { localStorage.setItem('motos-lumiere-pseudo', p); } catch (e) {}
+  jeu.nomMoi = p;
+  Reseau.latenceDebug = $('chk-latence').checked ? LATENCE_DEBUG_MS : 0;
+  return p;
+}
+
+function afficherMenu(message) {
+  jeu.mode = 'menu';
+  jeu.moi = null; jeu.adv = null; jeu.etatAdv = null;
+  cacherEcrans(); cacher('btn-quitter');
+  montrer('ecran-menu');
+  const zone = $('menu-message');
+  if (message) { zone.textContent = message; montrer('menu-message'); } else cacher('menu-message');
+}
+
+function afficherSalon(estHote) {
+  jeu.mode = 'salon';
+  cacherEcrans();
+  montrer('ecran-salon');
+  cacher('salon-message');
+  $('salon-titre').textContent = estHote ? 'Partie créée' : 'Rejoindre ' + Reseau.code;
+  $('salon-bloc-code').classList.toggle('cache', !estHote);
+  $('salon-code').textContent = '····';
+  $('salon-lien').value = '';
+}
+
+function majSalon(texte) { $('salon-statut').textContent = texte; }
+
+function retourMenu() {
+  envoyer({ t: 'bye' });
+  quitterReseau();
+  afficherMenu();
+}
+
+function afficherResultats() {
+  montrer('ecran-resultats');
+  majResultats();
+}
+
+function majResultats() {
+  if ($('ecran-resultats').classList.contains('cache')) return;
+  const table = $('res-table');
+  table.innerHTML = '';
+  const lignes = [{ nom: jeu.nomMoi + ' (toi)', temps: jeu.monTemps, slot: jeu.slotMoi }];
+  if (jeu.mode === 'duo') lignes.push({ nom: jeu.nomAdv, temps: jeu.tempsAdv, slot: 1 - jeu.slotMoi });
+  lignes.sort((a, b) => (a.temps ?? 1e12) - (b.temps ?? 1e12));
+  const meilleur = lignes[0].temps;
+  for (const l of lignes) {
+    const tr = document.createElement('tr');
+    const tdN = document.createElement('td'), tdT = document.createElement('td'), tdE = document.createElement('td');
+    const pastille = document.createElement('span');
+    pastille.className = 'pastille'; pastille.style.background = COULEURS[l.slot]; pastille.style.boxShadow = '0 0 8px ' + COULEURS[l.slot];
+    tdN.append(pastille, document.createTextNode(l.nom));
+    tdT.className = 'temps'; tdT.textContent = formaterTemps(l.temps);
+    tdE.className = 'ecart'; tdE.textContent = l.temps !== meilleur ? '+' + ((l.temps - meilleur) / 1000).toFixed(2) + ' s' : '';
+    tr.append(tdN, tdT, tdE);
+    table.append(tr);
+  }
+  const titre = $('res-titre'), info = $('res-info'), btn = $('btn-rejouer');
+  if (jeu.mode === 'solo') {
+    titre.textContent = 'Tour terminé !';
+    info.textContent = '';
+    btn.disabled = false; btn.textContent = 'Rejouer';
+    return;
+  }
+  if (jeu.monTemps < jeu.tempsAdv) titre.textContent = 'Victoire ! 🏆';
+  else if (jeu.monTemps > jeu.tempsAdv) titre.textContent = 'Défaite…';
+  else titre.textContent = 'Égalité parfaite !';
+  if (jeu.rejouerMoi) { btn.disabled = true; btn.textContent = 'En attente de ' + jeu.nomAdv + '…'; }
+  else { btn.disabled = false; btn.textContent = 'Rejouer'; }
+  info.textContent = jeu.rejouerAdv && !jeu.rejouerMoi ? jeu.nomAdv + ' veut rejouer !' : '';
+}
+
+// --- Clavier : flèches + espace, sans faire défiler la page ---
+const touches = { gauche: false, droite: false, haut: false, bas: false, boost: false };
+const CORRESPONDANCE = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Space: 'boost' };
+function enSaisie() { const el = document.activeElement; return el && el.tagName === 'INPUT' && el.type === 'text'; }
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && (jeu.mode === 'solo' || jeu.mode === 'duo')) { retourMenu(); return; }
+  const k = CORRESPONDANCE[e.code];
+  if (!k || enSaisie()) return;
+  e.preventDefault();
+  touches[k] = true;
+});
+addEventListener('keyup', (e) => {
+  const k = CORRESPONDANCE[e.code];
+  if (!k) return;
+  if (!enSaisie()) e.preventDefault();
+  touches[k] = false;
+});
+addEventListener('blur', () => { for (const k in touches) touches[k] = false; });
+
+// --- Boutons ---
+$('btn-creer').onclick = () => { lirePseudo(); creerPartie(); };
+$('btn-rejoindre').onclick = () => {
+  const code = $('champ-code').value.trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) { afficherMenu('Le code doit contenir 4 lettres.'); $('champ-code').focus(); return; }
+  lirePseudo(); rejoindrePartie(code);
+};
+$('champ-code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
+$('champ-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-rejoindre').click(); });
+$('champ-pseudo').addEventListener('keydown', (e) => { if (e.key === 'Enter') ($('champ-code').value.length === 4 ? $('btn-rejoindre') : $('btn-creer')).click(); });
+$('btn-solo').onclick = () => { lirePseudo(); lancerSolo(); };
+$('btn-annuler').onclick = retourMenu;
+$('btn-quitter').onclick = (e) => { e.currentTarget.blur(); retourMenu(); };
+$('btn-copier').onclick = async () => {
+  const lien = $('salon-lien').value;
+  if (!lien) return;
+  try { await navigator.clipboard.writeText(lien); }
+  catch (e) { $('salon-lien').select(); document.execCommand('copy'); }
+  $('btn-copier').textContent = 'Lien copié ✓';
+  setTimeout(() => { $('btn-copier').textContent = 'Copier le lien'; }, 2000);
+};
+$('btn-rejouer').onclick = (e) => {
+  e.currentTarget.blur();
+  if (jeu.mode === 'solo') { lancerCourseLocale(performance.now() + COMPTE_A_REBOURS_MS, jeu.idCourse + 1); return; }
+  if (jeu.mode !== 'duo' || jeu.rejouerMoi) return;
+  jeu.rejouerMoi = true;
+  envoyerFiable({ t: 'rejouer', r: jeu.idCourse });
+  majResultats();
+  verifierRejouer();
+};
+$('btn-menu-res').onclick = retourMenu;
+$('btn-alerte-menu').onclick = () => afficherMenu();
+addEventListener('beforeunload', () => { try { if (Reseau.conn) Reseau.conn.send({ t: 'bye' }); } catch (e) {} });
+addEventListener('resize', redimensionner);
+
+// --- Démarrage ---
+(function init() {
+  try { $('champ-pseudo').value = localStorage.getItem('motos-lumiere-pseudo') || ''; } catch (e) {}
+  if (params.get('pseudo')) $('champ-pseudo').value = params.get('pseudo');
+  if (params.has('lag')) { $('chk-latence').checked = true; }
+  const code = (params.get('partie') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (code.length === 4) {
+    $('champ-code').value = code;
+    const inv = $('menu-invitation');
+    inv.textContent = 'Tu es invité(e) à la partie ' + code + ' : choisis ton pseudo puis clique sur « Rejoindre ».';
+    montrer('menu-invitation');
+    $('btn-creer').classList.add('secondaire');
+  }
+  if (typeof Peer === 'undefined') afficherMenu("PeerJS n'a pas pu être chargé : le jeu en ligne est indisponible (le mode solo fonctionne).");
+  redimensionner();
+  requestAnimationFrame(boucle);
+  // Démarrage automatique (utile pour les tests) : ?auto=creer | ?auto=rejoindre&partie=ABCD | ?auto=solo
+  const auto = params.get('auto');
+  if (auto === 'creer') $('btn-creer').click();
+  else if (auto === 'rejoindre' && code.length === 4) $('btn-rejoindre').click();
+  else if (auto === 'solo') $('btn-solo').click();
+})();
+
+// Accès de débogage depuis la console
+window.__jeu = { jeu, Reseau, touches, Circuit };
+</script>
+</body>
+</html>
