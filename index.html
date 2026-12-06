@@ -88,6 +88,15 @@
   th:first-child { text-align: left; }
   td.petit { font-size: 13px; color: #c9d1f2; }
   .type-vehicule { font-size: 11px; color: var(--gris); margin-left: 6px; }
+  /* Personnalisation de la couleur */
+  .perso { margin-top: 10px; padding: 10px; border: 1px solid #2b3360; border-radius: 10px; background: #070a18; text-align: center; }
+  .perso canvas { display: block; margin: 0 auto 8px; }
+  .pastilles { display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; }
+  .pastille-choix { width: 30px; height: 30px; margin: 0; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,0.15);
+    box-shadow: none; }
+  .pastille-choix.choisi { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,0.25), 0 0 12px var(--c); }
+  .perso-special { margin: 4px 0 0; font-weight: 700; color: #e6ecff; }
+  .perso-nom { font-size: 12px; color: var(--gris); margin-top: 6px; min-height: 16px; }
 
   .code-geant { font-size: 54px; font-weight: 800; letter-spacing: 14px; text-align: center; margin: 8px 0;
     color: #fff; text-shadow: 0 0 14px var(--cyan); font-family: ui-monospace, Menlo, monospace; }
@@ -140,6 +149,14 @@
     <label>Ton véhicule <span class="aide">(chacun choisit le sien)</span></label>
     <div id="choix-vehicule" class="vehicules"></div>
 
+    <button type="button" id="btn-perso" class="secondaire">🎨 Personnaliser</button>
+    <div id="bloc-perso" class="perso cache">
+      <canvas id="perso-apercu" width="160" height="70" style="width:160px;height:70px"></canvas>
+      <div id="perso-couleurs" class="pastilles"></div>
+      <p id="perso-special" class="perso-special cache"></p>
+      <div id="perso-nom" class="perso-nom"></div>
+    </div>
+
     <button id="btn-creer">Créer une partie</button>
 
     <p class="ou">— ou rejoindre avec un code —</p>
@@ -158,11 +175,14 @@
         <li><kbd>←</kbd> <kbd>→</kbd> tourner</li>
         <li><kbd>↑</kbd> accélérer, <kbd>↓</kbd> freiner</li>
         <li><kbd>Espace</kbd> boost (jauge qui se recharge)</li>
-        <li><kbd>D</kbd> tirer (munitions dans les boîtes jaunes, 2 par boîte, 4 maximum)</li>
+        <li><kbd>D</kbd> tirer (munitions dans les boîtes jaunes : Léger 1 par boîte, 4 max · Moyen 2, 6 max · Lourd 4, 10 max)</li>
         <li><kbd>Échap</kbd> quitter la partie</li>
         <li>Course de 1 à 9 tours : le meilleur temps total gagne. Un tir réussi divise la vitesse de l'adversaire par deux pendant 1,5 s.</li>
-        <li>Véhicules : <b>Léger</b> (petit, nerveux, très maniable, mais se fait bousculer), <b>Moyen</b> (équilibré),
+        <li>Véhicules : <b>Léger</b> (petit, nerveux, très maniable, un peu moins rapide, se fait bousculer), <b>Moyen</b> (équilibré),
           <b>Lourd</b> (grand, lent à démarrer, un peu plus rapide, pousse fort, mais plus facile à toucher)</li>
+        <li><b>Lune Rouge</b> : fonce dans les rochers pour les briser (un Lourd y arrive facilement, un Moyen lancé aussi,
+          un Léger seulement en boost), sinon ils t'arrêtent net. Évite les crabes géants : ils te renvoient en arrière.</li>
+        <li><b>🎨 Personnaliser</b> : choisis la couleur de ta moto (traînée et tirs compris).</li>
       </ul>
       <label class="case"><input id="chk-latence" type="checkbox"> Debug : simuler 300 ms de latence réseau</label>
     </details>
@@ -188,6 +208,7 @@
     </div>
     <p class="circuit-info" id="salon-circuit"></p>
     <p class="salon-details" id="salon-details"></p>
+    <div id="salon-couleur" class="message info cache"></div>
     <p class="attente" id="salon-statut">Connexion au serveur</p>
     <div id="salon-message" class="message cache"></div>
     <button id="btn-annuler" class="secondaire">Annuler</button>
@@ -267,14 +288,16 @@ const ECART_GRILLE           = 34;    // écart latéral des deux motos sur la g
 //  acceleration : px/s² sous ↑
 //  croisiere    : vitesse de pointe sans boost (px/s) ; le boost ajoute +100 % de cette vitesse
 //  rotation     : vitesse de rotation (rad/s), c'est la maniabilité
+//  munitionsParBoite / munitionsMax : ce que donne une boîte et la réserve maximale
+//  Équilibrage : sur un tour sans adversaire, les trois font des temps proches (moins de 3 % d'écart).
 const TAILLE_MOYEN = 1.10;             // le Moyen = la moto d'origine agrandie de 10 %
 const VEHICULES = {
-  leger: { nom: 'Léger', rayon: RAYON_MOTO * TAILLE_MOYEN * 0.85, poids: 0.6, acceleration: 330, croisiere: 340, rotation: 3.15,
-           description: 'agile, nerveux' },
+  leger: { nom: 'Léger', rayon: RAYON_MOTO * TAILLE_MOYEN * 0.85, poids: 0.6, acceleration: 300, croisiere: 335, rotation: 2.8, 
+           munitionsParBoite: 1, munitionsMax: 4, description: 'agile, nerveux' },
   moyen: { nom: 'Moyen', rayon: RAYON_MOTO * TAILLE_MOYEN,        poids: 1.0, acceleration: 240, croisiere: 360, rotation: 2.7,
-           description: 'équilibré' },
-  lourd: { nom: 'Lourd', rayon: RAYON_MOTO * TAILLE_MOYEN * 1.25, poids: 2.2, acceleration: 170, croisiere: 380, rotation: 2.3,
-           description: 'massif, rapide' },
+           munitionsParBoite: 2, munitionsMax: 6, description: 'équilibré' },
+  lourd: { nom: 'Lourd', rayon: RAYON_MOTO * TAILLE_MOYEN * 1.25, poids: 2.2, acceleration: 220, croisiere: 380, rotation: 2.65,
+           munitionsParBoite: 4, munitionsMax: 10, description: 'massif, rapide' },
 };
 const VEHICULE_DEFAUT = 'moyen';
 // Réglage test « Taille des motos » (en %), appliqué à tous les véhicules par-dessus leur taille
@@ -285,8 +308,7 @@ const TOURS_MIN = 1, TOURS_MAX = 9;
 const DUREE_ANNONCE_TOUR_MS = 1800;   // durée du message « Tour 3/5 » / « Dernier tour ! »
 
 // --- Munitions et tir ---
-const MUNITIONS_PAR_BOITE     = 2;     // une boîte donne 2 munitions…
-const MUNITIONS_MAX           = 4;     // …sans dépasser la réserve maximale
+// (munitions par boîte et réserve maximale : propres à chaque véhicule, voir VEHICULES)
 const REAPPARITION_BOITE_MS   = 8000;  // une boîte prise revient au bout de 8 s
 const RAYON_PRISE_BOITE       = 28;    // distance à laquelle on ramasse une boîte
 const VITESSE_PROJECTILE      = VITESSE_MAX * 2; // 1440 px/s : 2 × une moto en plein boost
@@ -296,6 +318,23 @@ const DELAI_ENTRE_TIRS_MS     = 400;   // délai minimal entre deux tirs
 const FACTEUR_RALENTI         = 0.5;   // vitesse divisée par deux quand on est touché…
 const DUREE_RALENTI_MS        = 1500;  // …pendant 1,5 s (boost compris)
 const DUREE_IMMUNITE_MS       = 2000;  // puis 2 s d'immunité (la moto clignote)
+
+// --- Pièges du circuit « Lune Rouge » (emplacements des rochers et zones des crabes : voir CIRCUITS) ---
+const PIEGES = {
+  RAYON_ROCHER: 21,              // taille d'un rocher (collision)
+  SEUIL_CASSE_ROCHER: 385,       // quantité de mouvement (poids × vitesse) pour le briser :
+                                 //   Moyen (poids 1) au-dessus de 385 px/s (sa croisière : 360) ;
+                                 //   Lourd (poids 2,2) dès 175 px/s ; Léger (poids 0,6) au-dessus de 642 px/s = en boost
+  PERTE_ROCHER_CASSE: 0.6,       // la moto perd 60 % de sa vitesse en le brisant
+  PERTE_ROCHER_BLOQUE: 0.92,     // sous le seuil : il bloque comme un mur (vitesse presque nulle si on arrive de face)
+  REAPPARITION_ROCHER_MS: 15000, // un rocher cassé revient 15 s plus tard (si aucune moto n'est dessus)
+  RAYON_CRABE: 30,               // taille du corps (collision) ; pinces et pattes dépassent : plus gros qu'un Lourd
+  VITESSE_CRABE: 62,             // px/s
+  CRABE_MARGE_BORD: 4,           // le centre du crabe reste à l'intérieur de la piste (il déborde sur les bords)
+  PERTE_CRABE: 0.7,              // la moto perd 70 % de sa vitesse en le percutant
+  REBOND_CRABE_MAX: 420,         // poussée maximale du rebond (px/s)
+  CYCLE_CRABE_MS: 180000,        // trajet tiré au sort sur 3 min, puis il recommence
+};
 
 // --- Décor du circuit « tigre » (purement visuel, aucune collision) ---
 const MARGE_DECOR        = 420;        // largeur de la zone décorée autour de la piste (px)
@@ -311,9 +350,18 @@ const PAS_SIMULATION   = 1 / 120;     // pas fixe : même physique quel que soit
 const TRAINEE_DUREE    = 0.7;         // s, la traînée s'estompe vite
 const TRAINEE_OPACITE  = 0.22;        // opacité maximale (très discrète)
 const TRAINEE_EPAISSEUR = 3;
-const COULEURS = ['#00f0ff', '#ff8a1f']; // joueur 1 cyan, joueur 2 orange
-const VERT_APPU = '#39ff14';             // couleur spéciale du pseudo « Appu »
+const COULEURS = ['#00f0ff', '#ff8a1f']; // par défaut : joueur 1 cyan, joueur 2 orange
+// Couleurs proposées dans « Personnaliser » (aucun vert : il est réservé au pseudo Appu)
+const COULEURS_PERSO = [
+  { id: 'cyan', nom: 'cyan', c: '#00f0ff' }, { id: 'orange', nom: 'orange', c: '#ff8a1f' },
+  { id: 'rouge', nom: 'rouge', c: '#ff3b3b' }, { id: 'rose', nom: 'rose', c: '#ff5cc8' },
+  { id: 'violet', nom: 'violet', c: '#a96bff' }, { id: 'bleu', nom: 'bleu', c: '#3d7dff' },
+  { id: 'jaune', nom: 'jaune', c: '#fff35a' }, { id: 'blanc', nom: 'blanc', c: '#f4f6ff' },
+];
+const VERT_APPU = '#39ff14';             // couleur exclusive du pseudo « Appu »
 const PSEUDO_VERT = 'appu';
+const PSEUDO_ARC = 'pd';                 // pseudo « PD » : moto arc-en-ciel
+const ARC_EN_CIEL = 'arc-en-ciel';
 const COULEUR_BOITE = '#ffe14d';
 
 // --- Réseau ---
@@ -422,6 +470,44 @@ const CIRCUITS = [
       { s: 0.58, lat: 25 }, { s: 0.71, lat: 0 }, { s: 0.85, lat: -30 },
     ],
   },
+  {
+    // « Lune Rouge » : tracé repris du dessin trace-circuit-4.png (corne, pattes, arche, dos), sens antihoraire.
+    // Les parties trop serrées du dessin ont été écartées : bords distants d'au moins 140 px partout.
+    // Piste un peu plus large que les autres : de la place pour contourner rochers et crabes.
+    id: 'lune', nom: 'Lune Rouge',
+    largeur: 190, couleurBord: '#ff4a1c', halo: '255, 60, 20',
+    lissage: true,
+    style: 'lune',             // ravins d'une lune rouge + pièges
+    graine: 6660013, teinteMini: 'rgba(42, 8, 4, 0.82)',
+    points: [
+      [1706, 197], [1753, 287], [1748, 376], [1794, 452], [1827, 534], [1831, 624], [1869, 703], [1949, 742],
+      [2036, 763], [2125, 778], [2212, 769], [2273, 705], [2276, 616], [2292, 530], [2362, 475], [2426, 415],
+      [2452, 329], [2517, 270], [2606, 259], [2695, 269], [2761, 327], [2809, 402], [2892, 434], [2981, 433],
+      [3069, 442], [3135, 502], [3199, 565], [3233, 647], [3203, 730], [3127, 777], [3046, 815], [2960, 799],
+      [2876, 767], [2786, 762], [2700, 790], [2658, 846], [2663, 907], [2690, 993], [2717, 1078], [2744, 1163],
+      [2766, 1238], [2728, 1318], [2636, 1365], [2548, 1359], [2469, 1315], [2394, 1268], [2307, 1280], [2245, 1344],
+      [2176, 1401], [2089, 1414], [2008, 1376], [1956, 1304], [1950, 1214], [1936, 1127], [1870, 1069], [1781, 1057],
+      [1695, 1082], [1633, 1146], [1619, 1234], [1606, 1322], [1545, 1386], [1457, 1394], [1371, 1369], [1311, 1302],
+      [1289, 1216], [1295, 1127], [1316, 1039], [1310, 951], [1247, 890], [1159, 877], [1069, 880], [986, 913],
+      [946, 991], [947, 1081], [958, 1170], [960, 1260], [971, 1349], [950, 1435], [905, 1513], [827, 1553],
+      [740, 1533], [682, 1466], [644, 1386], [631, 1296], [606, 1211], [534, 1158], [474, 1094], [473, 1006],
+      [507, 922], [556, 848], [625, 791], [663, 710], [707, 633], [778, 578], [863, 548], [952, 538],
+      [1042, 534], [1131, 542], [1219, 529], [1279, 465], [1334, 395], [1389, 325], [1418, 240], [1457, 159],
+      [1534, 118], [1620, 139],
+    ],
+    depart: { x: 2695, y: 1006, angle: -1.876 },          // la longue ligne droite (la « patte » de droite), vers le haut
+    boites: [
+      { s: 0.05, lat: 30 }, { s: 0.18, lat: -30 }, { s: 0.33, lat: 0 }, { s: 0.5, lat: 30 },
+      { s: 0.64, lat: -30 }, { s: 0.74, lat: 0 }, { s: 0.9, lat: 30 },
+    ],
+    // Rochers posés sur la piste (s = position le long du tour, lat = décalage) : il reste toujours un passage
+    rochers: [
+      { s: 0.10, lat: -44 }, { s: 0.145, lat: 44 }, { s: 0.28, lat: 40 }, { s: 0.38, lat: -44 }, { s: 0.42, lat: 44 },
+      { s: 0.555, lat: -42 }, { s: 0.6, lat: 42 }, { s: 0.78, lat: -40 }, { s: 0.82, lat: 44 }, { s: 0.945, lat: -44 },
+    ],
+    // Crabes : chacun reste dans sa zone (s = centre, long = longueur de la zone le long de la piste)
+    crabes: [ { s: 0.225, long: 300 }, { s: 0.475, long: 320 }, { s: 0.685, long: 300 }, { s: 0.865, long: 300 } ],
+  },
 ];
 const SUBDIVISIONS = 24;
 
@@ -483,6 +569,12 @@ function construireCircuit(def) {
     const p = pointSur(c, b.s * L);
     return { x: p.x + Math.sin(p.a) * b.lat, y: p.y - Math.cos(p.a) * b.lat };
   });
+  // Pièges (Lune Rouge) : rochers à emplacements fixes, crabes au trajet calculé à l'avance
+  c.rochers = (def.rochers || []).map((r, i) => {
+    const p = pointSur(c, r.s * L);
+    return { x: p.x + Math.sin(p.a) * r.lat, y: p.y - Math.cos(p.a) * r.lat, graine: c.graine + 101 * (i + 1) };
+  });
+  c.crabes = (def.crabes || []).map((cr, i) => construireCrabe(c, cr, c.graine + 7919 * (i + 1)));
   return c;
 }
 
@@ -518,6 +610,7 @@ function preparerDecor(c) {
     if (c.style === 'tigre') construireDecor(c, c.graine);
     else if (c.style === 'ville') construireDecorVille(c, c.graine);
     else if (c.style === 'coeurs') construireDecorCoeurs(c, c.graine);
+    else if (c.style === 'lune') construireDecorLune(c, c.graine);
   }
   for (const autre of Object.values(CIRCUITS_PRETS)) if (autre !== c) autre.fond = null;
   if (c.decor && !c.fond) construireFond(c);
@@ -666,6 +759,7 @@ function construireFond(c) {
   g.scale(S, S); g.translate(-z.x0, -z.y0);
   if (c.style === 'ville') peindreFondVille(g, c, z, w, h);
   else if (c.style === 'coeurs') peindreFondCoeurs(g, c, z, w, h);
+  else if (c.style === 'lune') peindreFondLune(g, c, z, w, h);
   else peindreFondTigre(g, c, z, w, h);
   c.fond = { canvas: cv, x0: z.x0, y0: z.y0, w, h, S };
   return c.fond;
@@ -1675,6 +1769,571 @@ function dessinerExplosionsCoeurs(now) {
 }
 
 /* =====================================================================
+   2 quater. LUNE ROUGE — course dans les ravins d'une lune rouge
+   Décor : même principe que les autres (graine fixe, fond dessiné une fois,
+   animations calées sur l'horloge de course). Pièges : rochers et crabes (voir PIEGES).
+   ===================================================================== */
+
+const LUNE = {
+  MARGE: 760,                       // zone décorée autour de la piste (au-delà : l'espace)
+  PLATEAU_MIN: 130, PLATEAU_MAX: 540,// le plateau s'arrête à cette distance du bord de piste (falaise sur l'espace)
+  RAVIN: 74,                        // largeur des parois du ravin, de chaque côté de la piste
+  NB_CRATERES: 80, NB_ROCHES: 460, NB_CREVASSES: 50, NB_EBOULIS: 320, NB_ETOILES: 1600,
+  NB_SCINTILLANTES: 70, NB_CHUTES: 44,
+  OMBRE: [34, 42],                  // décalage de l'ombre portée des falaises (lumière venant du haut à gauche)
+  SOL: '#05030a',
+};
+
+// Carte (grille de 20 px) de la distance à la piste ET de l'abscisse s du point le plus proche
+function champLune(c, zone, pas = 20) {
+  const nx = Math.ceil((zone.x1 - zone.x0) / pas) + 1, ny = Math.ceil((zone.y1 - zone.y0) / pas) + 1;
+  const d = new Float32Array(nx * ny), s = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const pr = projeterSur(c, zone.x0 + i * pas, zone.y0 + j * pas);
+    d[j * nx + i] = pr.dist; s[j * nx + i] = pr.s;
+  }
+  return (x, y) => {
+    const i = Math.round((x - zone.x0) / pas), j = Math.round((y - zone.y0) / pas);
+    if (i < 0 || j < 0 || i >= nx || j >= ny) return { d: 1e9, s: 0 };
+    return { d: d[j * nx + i] - pas * 0.75, s: s[j * nx + i] };
+  };
+}
+
+function construireDecorLune(c, graine) {
+  const rnd = aleaGraine(graine), demi = c.largeur / 2;
+  const zone = { x0: c.minX - LUNE.MARGE, y0: c.minY - LUNE.MARGE, x1: c.maxX + LUNE.MARGE, y1: c.maxY + LUNE.MARGE };
+  const W = zone.x1 - zone.x0, H = zone.y1 - zone.y0;
+  const info = champLune(c, zone);
+  // Largeur du plateau le long du tour (bruit doux) : là où il s'arrête, on voit l'espace
+  const NB = 56, bruit = Array.from({ length: NB }, () => rnd());
+  const largeurPlateau = (s) => {
+    const u = modulo(s / c.L, 1) * NB, i = Math.floor(u), f = u - i, t = f * f * (3 - 2 * f);
+    return LUNE.PLATEAU_MIN + (LUNE.PLATEAU_MAX - LUNE.PLATEAU_MIN) * (bruit[i % NB] * (1 - t) + bruit[(i + 1) % NB] * t);
+  };
+  const disques = [];
+  for (let s = 0; s < c.L; s += 36) { const p = pointSur(c, s); disques.push({ x: p.x, y: p.y, r: demi + largeurPlateau(s) }); }
+  const plateau = new Path2D();
+  for (const dq of disques) { plateau.moveTo(dq.x + dq.r, dq.y); plateau.arc(dq.x, dq.y, dq.r, 0, Math.PI * 2); }
+  // Sur le plateau, à au moins « marge » px de la falaise, et hors du ravin
+  const surPlateau = (x, y, marge) => {
+    const pr = info(x, y);
+    if (pr.d > demi + LUNE.PLATEAU_MAX) return false;
+    for (const dq of disques) if (Math.hypot(x - dq.x, y - dq.y) < dq.r - marge) return pr.d > demi + LUNE.RAVIN + marge;
+    return false;
+  };
+  const dansEspace = (x, y, marge) => {
+    for (const dq of disques) if (Math.hypot(x - dq.x, y - dq.y) < dq.r + 16 + marge) return false;
+    return true;
+  };
+  const pt = () => [zone.x0 + rnd() * W, zone.y0 + rnd() * H];
+
+  // Le ciel : étoiles, quelques-unes scintillent, et une planète géante à l'horizon
+  const etoiles = [], scintillantes = [];
+  for (let essai = 0; essai < 9000 && etoiles.length < LUNE.NB_ETOILES; essai++) {
+    const [x, y] = pt();
+    if (dansEspace(x, y, 4)) etoiles.push({ x, y, r: rnd() < 0.9 ? 1.6 : 3, b: 0.35 + rnd() * 0.6, t: rnd() });
+  }
+  for (let essai = 0; essai < 4000 && scintillantes.length < LUNE.NB_SCINTILLANTES; essai++) {
+    const [x, y] = pt();
+    if (dansEspace(x, y, 10)) scintillantes.push({ x, y, s: 3 + rnd() * 4, ph: rnd() * 6000, p: 1800 + rnd() * 2600 });
+  }
+  // Planète : elle se lève derrière la falaise, là où le plateau est le plus étroit (bien visible depuis la piste)
+  let cx = 0, cy = 0;
+  for (let i = 0; i < c.N; i++) { cx += c.xs[i] / c.N; cy += c.ys[i] / c.N; }
+  let planete = null, meilleur = 1e9;
+  for (const dq of disques) {
+    const ux = dq.x - cx, uy = dq.y - cy, lu = Math.hypot(ux, uy) || 1, R = 330;
+    const x = dq.x + ux / lu * (dq.r + R * 0.45), y = dq.y + uy / lu * (dq.r + R * 0.45);
+    let dMin = 1e9;
+    for (const d2 of disques) dMin = Math.min(dMin, Math.hypot(x - d2.x, y - d2.y) - d2.r);
+    if (dMin < R * 0.3 || x < zone.x0 + R || x > zone.x1 - R || y < zone.y0 + R || y > zone.y1 - R) continue;
+    if (dq.r < meilleur) { meilleur = dq.r; planete = { x, y, r: R, rot: rnd() * Math.PI }; }
+  }
+
+  // Plateau : cratères, roches, crevasses
+  const crateres = [], roches = [], crevasses = [];
+  for (let essai = 0; essai < 6000 && crateres.length < LUNE.NB_CRATERES; essai++) {
+    const [x, y] = pt(), r = 14 + rnd() * rnd() * 90;
+    if (surPlateau(x, y, r + 6) && crateres.every((k) => Math.hypot(k.x - x, k.y - y) > k.r + r + 8)) crateres.push({ x, y, r });
+  }
+  for (let essai = 0; essai < 12000 && roches.length < LUNE.NB_ROCHES; essai++) {
+    const [x, y] = pt(), r = 3 + rnd() * rnd() * 24;
+    if (surPlateau(x, y, r + 2)) roches.push({ x, y, r, rot: rnd() * Math.PI, ton: rnd(), graine: Math.floor(rnd() * 1e9) });
+  }
+  for (let essai = 0; essai < 3000 && crevasses.length < LUNE.NB_CREVASSES; essai++) {
+    let [x, y] = pt();
+    if (!surPlateau(x, y, 20)) continue;
+    const pts = [[x, y]], n = 5 + Math.floor(rnd() * 8);
+    let a = rnd() * Math.PI * 2, ok = true;
+    for (let k = 0; k < n; k++) {
+      a += (rnd() - 0.5) * 1.1; x += Math.cos(a) * (14 + rnd() * 20); y += Math.sin(a) * (14 + rnd() * 20);
+      if (!surPlateau(x, y, 8)) { ok = false; break; }
+      pts.push([x, y]);
+    }
+    if (ok) crevasses.push({ pts, l: 1.5 + rnd() * 3 });
+  }
+
+  // Ravin : éboulis au pied des falaises (jamais sur la piste)
+  const eboulis = [];
+  for (let essai = 0; essai < 12000 && eboulis.length < LUNE.NB_EBOULIS; essai++) {
+    const s = rnd() * c.L, p = pointSur(c, s), cote = rnd() < 0.5 ? -1 : 1;
+    const lat = cote * (demi + 14 + rnd() * (LUNE.RAVIN - 22)), r = 2.5 + rnd() * rnd() * 9;
+    const x = p.x + Math.sin(p.a) * lat, y = p.y - Math.cos(p.a) * lat;
+    if (info(x, y).d > demi + r + 6) eboulis.push({ x, y, r, rot: rnd() * Math.PI, ton: rnd(), graine: Math.floor(rnd() * 1e9) });
+  }
+  // Petites chutes de cailloux : du haut de la falaise vers le bas-côté (hors piste)
+  const chutes = [];
+  for (let essai = 0; essai < 2000 && chutes.length < LUNE.NB_CHUTES; essai++) {
+    const s = rnd() * c.L, p = pointSur(c, s), cote = rnd() < 0.5 ? -1 : 1;
+    const l0 = cote * (demi + LUNE.RAVIN + 6), l1 = cote * (demi + 18 + rnd() * 14);
+    const x0 = p.x + Math.sin(p.a) * l0, y0 = p.y - Math.cos(p.a) * l0, x1 = p.x + Math.sin(p.a) * l1, y1 = p.y - Math.cos(p.a) * l1;
+    if (info(x1, y1).d < demi + 14 || info(x0, y0).d < demi + LUNE.RAVIN - 8) continue;
+    if (Math.abs(modulo(s + DISTANCE_GRILLE, c.L)) < 220) continue;   // pas près de la ligne de départ
+    chutes.push({ x0, y0, x1, y1, p: 4200 + rnd() * 5200, ph: rnd() * 9000, n: 2 + Math.floor(rnd() * 3), graine: Math.floor(rnd() * 1e9) });
+  }
+
+  // Bords de piste (pour les lueurs néon qui pulsent)
+  const bords = new Path2D();
+  for (const cote of [1, -1]) {
+    for (let i = 0; i <= c.N; i++) {
+      const k = i % c.N, j = (k + 1) % c.N, a = Math.atan2(c.ys[j] - c.ys[k], c.xs[j] - c.xs[k]);
+      const x = c.xs[k] + Math.sin(a) * cote * (demi + 1), y = c.ys[k] - Math.cos(a) * cote * (demi + 1);
+      i ? bords.lineTo(x, y) : bords.moveTo(x, y);
+    }
+  }
+  c.decor = { sol: LUNE.SOL, zone, disques, plateau, etoiles, scintillantes, planete, crateres, roches, crevasses,
+    eboulis, chutes, bords, poussiere: [] };
+}
+
+// Petite roche irrégulière (même forme à chaque dessin grâce à sa graine)
+function dessinerRoche(g, x, y, r, rot, graine, clair, sombre, ombre = true) {
+  const rnd = aleaGraine(graine), n = 7 + Math.floor(rnd() * 4), pts = [];
+  for (let i = 0; i < n; i++) { const a = rot + (i / n) * Math.PI * 2, k = r * (0.72 + rnd() * 0.36); pts.push([x + Math.cos(a) * k, y + Math.sin(a) * k * 0.85]); }
+  const trace = (dx, dy) => { g.beginPath(); pts.forEach(([px, py], i) => i ? g.lineTo(px + dx, py + dy) : g.moveTo(px + dx, py + dy)); g.closePath(); };
+  if (ombre) { g.fillStyle = 'rgba(10, 0, 0, 0.45)'; trace(r * 0.35, r * 0.45); g.fill(); }
+  const gr = g.createLinearGradient(x - r, y - r, x + r, y + r);
+  gr.addColorStop(0, clair); gr.addColorStop(1, sombre);
+  g.fillStyle = gr; trace(0, 0); g.fill();
+}
+
+function dessinerPlanete(g, p) {
+  if (!p) return;
+  g.save(); g.translate(p.x, p.y);
+  const halo = g.createRadialGradient(0, 0, p.r * 0.9, 0, 0, p.r * 1.5);
+  halo.addColorStop(0, 'rgba(255, 140, 80, 0.25)'); halo.addColorStop(1, 'rgba(255, 80, 40, 0)');
+  g.fillStyle = halo; g.beginPath(); g.arc(0, 0, p.r * 1.5, 0, Math.PI * 2); g.fill();
+  g.save(); g.beginPath(); g.arc(0, 0, p.r, 0, Math.PI * 2); g.clip();
+  const corps = g.createLinearGradient(-p.r, -p.r, p.r, p.r);
+  corps.addColorStop(0, '#ffb070'); corps.addColorStop(0.45, '#d0603a'); corps.addColorStop(1, '#4a1430');
+  g.fillStyle = corps; g.fillRect(-p.r, -p.r, 2 * p.r, 2 * p.r);
+  g.rotate(p.rot);
+  const bandes = ['rgba(255, 220, 170, 0.22)', 'rgba(120, 30, 40, 0.28)', 'rgba(255, 190, 120, 0.18)', 'rgba(90, 20, 50, 0.25)'];
+  for (let i = -6; i <= 6; i++) { g.fillStyle = bandes[(i + 12) % 4]; g.fillRect(-p.r, i * p.r * 0.16, 2 * p.r, p.r * (0.06 + 0.05 * ((i * 7 + 12) % 3))); }
+  g.fillStyle = 'rgba(150, 40, 40, 0.5)'; g.beginPath(); g.ellipse(p.r * 0.3, p.r * 0.25, p.r * 0.16, p.r * 0.08, 0, 0, Math.PI * 2); g.fill();
+  g.rotate(-p.rot);
+  const nuit = g.createRadialGradient(-p.r * 0.45, -p.r * 0.45, p.r * 0.2, 0, 0, p.r * 1.05);
+  nuit.addColorStop(0, 'rgba(0, 0, 0, 0)'); nuit.addColorStop(0.7, 'rgba(10, 0, 10, 0.25)'); nuit.addColorStop(1, 'rgba(5, 0, 8, 0.85)');
+  g.fillStyle = nuit; g.fillRect(-p.r, -p.r, 2 * p.r, 2 * p.r);
+  g.restore();
+  g.rotate(p.rot + 0.4);                     // anneau
+  g.strokeStyle = 'rgba(255, 200, 150, 0.35)'; g.lineWidth = p.r * 0.05;
+  g.beginPath(); g.ellipse(0, 0, p.r * 1.55, p.r * 0.32, 0, Math.PI * 0.05, Math.PI * 0.95, true); g.stroke();
+  g.strokeStyle = 'rgba(255, 160, 110, 0.2)'; g.lineWidth = p.r * 0.03;
+  g.beginPath(); g.ellipse(0, 0, p.r * 1.7, p.r * 0.37, 0, Math.PI * 0.05, Math.PI * 0.95, true); g.stroke();
+  g.restore();
+}
+
+function peindreFondLune(g, c, z, w, h) {
+  const d = c.decor, rnd = aleaGraine(c.graine + 7), demi = c.largeur / 2;
+
+  // 1. L'espace : nébuleuses, étoiles, planète géante
+  g.fillStyle = LUNE.SOL; g.fillRect(z.x0, z.y0, w, h);
+  for (let i = 0; i < 30; i++) {
+    const x = z.x0 + rnd() * w, y = z.y0 + rnd() * h, r = 200 + rnd() * 500;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, rnd() < 0.5 ? 'rgba(140, 20, 50, 0.12)' : 'rgba(70, 20, 110, 0.12)'); gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  for (const e of d.etoiles) { g.fillStyle = `rgba(255, ${Math.round(235 - e.t * 70)}, ${Math.round(225 - e.t * 100)}, ${e.b})`; g.fillRect(e.x, e.y, e.r, e.r); }
+  dessinerPlanete(g, d.planete);
+
+  // 2. Le plateau rocheux : lueur au bord, falaise sombre qui tombe dans l'espace, puis la surface
+  const disque = (marge) => { g.beginPath(); for (const dq of d.disques) { g.moveTo(dq.x + dq.r + marge, dq.y); g.arc(dq.x, dq.y, dq.r + marge, 0, Math.PI * 2); } };
+  g.fillStyle = 'rgba(255, 70, 30, 0.07)'; disque(46); g.fill();
+  g.fillStyle = '#1c0604'; disque(18); g.fill();
+  g.fillStyle = '#3a0e08'; disque(7); g.fill();
+  const deg = g.createLinearGradient(z.x0, z.y0, z.x0 + w, z.y0 + h);
+  deg.addColorStop(0, '#7c2c16'); deg.addColorStop(0.5, '#5e1c10'); deg.addColorStop(1, '#6f2612');
+  g.fillStyle = deg; g.fill(d.plateau);
+  g.save(); g.clip(d.plateau);
+  for (let i = 0; i < 520; i++) {           // taches de poussière claire et de roche sombre
+    const x = z.x0 + rnd() * w, y = z.y0 + rnd() * h, r = 20 + rnd() * 110;
+    g.fillStyle = rnd() < 0.5 ? 'rgba(190, 90, 50, 0.10)' : 'rgba(40, 6, 6, 0.16)';
+    g.beginPath(); g.ellipse(x, y, r, r * (0.4 + rnd() * 0.6), rnd() * 3, 0, Math.PI * 2); g.fill();
+  }
+  for (const k of d.crateres) {             // cratères : rebord éclairé en haut à gauche, creux ombré
+    g.fillStyle = 'rgba(30, 4, 2, 0.35)'; g.beginPath(); g.arc(k.x + k.r * 0.12, k.y + k.r * 0.15, k.r * 1.12, 0, Math.PI * 2); g.fill();
+    const gr = g.createRadialGradient(k.x - k.r * 0.3, k.y - k.r * 0.3, k.r * 0.1, k.x, k.y, k.r);
+    gr.addColorStop(0, '#3a0d08'); gr.addColorStop(0.75, '#52170c'); gr.addColorStop(1, '#8c3b1d');
+    g.fillStyle = gr; g.beginPath(); g.arc(k.x, k.y, k.r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(230, 140, 90, 0.35)'; g.lineWidth = Math.max(1.5, k.r * 0.08);
+    g.beginPath(); g.arc(k.x, k.y, k.r, Math.PI * 0.55, Math.PI * 1.45); g.stroke();
+    g.strokeStyle = 'rgba(20, 2, 2, 0.5)';
+    g.beginPath(); g.arc(k.x, k.y, k.r * 0.98, -Math.PI * 0.45, Math.PI * 0.45); g.stroke();
+  }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const cv of d.crevasses) {
+    g.strokeStyle = 'rgba(20, 2, 2, 0.75)'; g.lineWidth = cv.l;
+    g.beginPath(); cv.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    g.strokeStyle = 'rgba(220, 120, 70, 0.18)'; g.lineWidth = 1;
+    g.beginPath(); cv.pts.forEach(([x, y], i) => i ? g.lineTo(x - 1.5, y - 1.5) : g.moveTo(x - 1.5, y - 1.5)); g.stroke();
+  }
+  for (const r of d.roches) dessinerRoche(g, r.x, r.y, r.r, r.rot, r.graine,
+    r.ton < 0.5 ? '#a4502a' : '#8a4a32', r.ton < 0.5 ? '#3c0f08' : '#2e0d0c');
+  g.restore();
+
+  // 3. Le ravin : parois en strates (de plus en plus sombres vers le fond), éboulis
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.strokeStyle = 'rgba(240, 150, 90, 0.55)'; g.lineWidth = 2 * (demi + LUNE.RAVIN) + 5; g.stroke(c.chemin);
+  for (let k = LUNE.RAVIN, i = 0; k > 4; k -= 6, i++) {
+    const t = k / LUNE.RAVIN, l = 9 + 19 * t + (i % 2 ? 3.5 : -2.5) + (i % 3 === 0 ? 2 : 0);
+    g.strokeStyle = `hsl(${10 + (i % 3) * 4}, ${52 + 12 * t}%, ${l}%)`; g.lineWidth = 2 * (demi + k); g.stroke(c.chemin);
+  }
+  for (const e of d.eboulis) dessinerRoche(g, e.x, e.y, e.r, e.rot, e.graine, e.ton < 0.5 ? '#8a4630' : '#70402e', '#2a0b08');
+
+  // 4. La piste : sol sombre, bords néon rouge-orangé
+  peindrePisteNeon(g, c, '#170907');
+  // Fissures et poussière sur la piste (très discrètes, rien qui ressemble à un obstacle)
+  g.strokeStyle = 'rgba(255, 120, 80, 0.05)'; g.lineWidth = 2;
+  g.setLineDash([6, 22]); g.stroke(c.chemin); g.setLineDash([]);
+
+  // 5. Ombres portées des falaises (et lumière rasante sur les parois éclairées)
+  const tmp = document.createElement('canvas'); tmp.width = g.canvas.width; tmp.height = g.canvas.height;
+  const g2 = tmp.getContext('2d'), base = g.getTransform();
+  const bande = (dx, dy, couleur) => {
+    g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'source-over'; g2.clearRect(0, 0, tmp.width, tmp.height);
+    g2.setTransform(base); g2.lineJoin = 'round'; g2.lineCap = 'round';
+    g2.lineWidth = 2 * (demi + LUNE.RAVIN); g2.strokeStyle = '#000'; g2.stroke(c.chemin);
+    g2.globalCompositeOperation = 'destination-out'; g2.translate(dx, dy); g2.stroke(c.chemin);
+    g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'source-in';
+    g2.fillStyle = couleur; g2.fillRect(0, 0, tmp.width, tmp.height);
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(tmp, 0, 0); g.restore();
+  };
+  const [ox, oy] = LUNE.OMBRE;
+  bande(ox, oy, 'rgba(8, 0, 4, 0.5)');                 // ombre portée par le bord éclairé
+  bande(-ox * 0.6, -oy * 0.6, 'rgba(255, 150, 90, 0.10)'); // paroi qui reçoit la lumière
+  tmp.width = tmp.height = 0;
+
+  // 6. Brume de poussière rouge
+  for (let i = 0; i < 40; i++) {
+    const x = z.x0 + rnd() * w, y = z.y0 + rnd() * h, r = 260 + rnd() * 420;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(200, 80, 50, 0.06)'); gr.addColorStop(1, 'rgba(200, 80, 50, 0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+}
+
+// Animations discrètes : néon qui pulse, étoiles qui scintillent, chutes de cailloux, poussière des motos
+function dessinerLuneAnimee(now, vue) {
+  const d = Circuit.decor, tc = now - jeu.departA;
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const pulse = 0.5 + 0.5 * Math.sin(tc / 520);
+  ctx.strokeStyle = `rgba(255, 90, 40, ${0.10 + 0.12 * pulse})`; ctx.lineWidth = 10; ctx.stroke(d.bords);
+  ctx.setLineDash([90, 700]); ctx.lineDashOffset = -tc * 0.35;            // éclats qui courent le long des bords
+  ctx.strokeStyle = `rgba(255, 190, 120, ${0.35 + 0.25 * pulse})`; ctx.lineWidth = 3; ctx.stroke(d.bords);
+  ctx.setLineDash([]);
+  for (const e of d.scintillantes) {
+    if (!dansVue(vue, e.x, e.y, 10)) continue;
+    const a = 0.5 + 0.5 * Math.sin((tc + e.ph) / e.p * Math.PI * 2);
+    ctx.globalAlpha = 0.25 + 0.75 * a; ctx.fillStyle = '#ffe9d8';
+    ctx.fillRect(e.x - e.s * a, e.y - 0.6, 2 * e.s * a, 1.2); ctx.fillRect(e.x - 0.6, e.y - e.s * a, 1.2, 2 * e.s * a);
+  }
+  ctx.globalAlpha = 1;
+  for (const ch of d.chutes) {
+    if (!dansVue(vue, ch.x1, ch.y1, 90)) continue;
+    const t = modulo(tc + ch.ph, ch.p);
+    if (t > 1600) continue;
+    const f = Math.min(1, t / 700), chute = f * f;                       // les cailloux accélèrent en tombant
+    for (let k = 0; k < ch.n; k++) {
+      const dec = hashEntier(ch.graine + k) - 0.5, f2 = Math.min(1, chute * (1 - 0.15 * k));
+      const x = ch.x0 + (ch.x1 - ch.x0) * f2 + dec * 16, y = ch.y0 + (ch.y1 - ch.y0) * f2 + dec * 10;
+      const r = (3 + 2 * hashEntier(ch.graine + 7 * k)) * (1.35 - 0.35 * f2);
+      ctx.fillStyle = 'rgba(10, 0, 0, 0.4)'; ctx.beginPath(); ctx.arc(x + 4 * (1 - f2) + 2, y + 5 * (1 - f2) + 2, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9a5236'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    if (t > 600) {                                                        // petit nuage de poussière à l'arrivée
+      const a = (t - 600) / 1000, r = 8 + a * 30;
+      ctx.fillStyle = `rgba(190, 100, 70, ${0.35 * (1 - a)})`;
+      ctx.beginPath(); ctx.arc(ch.x1, ch.y1, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  for (const p of d.poussiere) {
+    const a = p.vie / p.vieMax;
+    ctx.fillStyle = `rgba(200, 105, 70, ${0.22 * a})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1.8 - a), 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Poussière soulevée par les motos (effet local, purement visuel)
+function majPoussiere(dt) {
+  const d = Circuit.decor;
+  if (!d || !d.poussiere) return;
+  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+  for (const m of motos) {
+    if (m.v < 120 || d.poussiere.length > 260 || Math.random() > m.v / 900) continue;
+    const dos = m.rayon * 0.9, lat = (Math.random() - 0.5) * m.rayon;
+    d.poussiere.push({ x: m.x - Math.cos(m.a) * dos - Math.sin(m.a) * lat, y: m.y - Math.sin(m.a) * dos + Math.cos(m.a) * lat,
+      vx: -Math.cos(m.a) * m.v * 0.12 + (Math.random() - 0.5) * 40, vy: -Math.sin(m.a) * m.v * 0.12 + (Math.random() - 0.5) * 40,
+      r: 4 + Math.random() * 5, vie: 0.7, vieMax: 0.7 });
+  }
+  for (const p of d.poussiere) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2 * dt; p.vy *= 1 - 2 * dt; p.vie -= dt; }
+  d.poussiere = d.poussiere.filter((p) => p.vie > 0);
+}
+
+/* ------------------- PIÈGES : rochers et crabes ------------------- */
+
+// Trajet d'un crabe : suite d'étapes (marche de côté, pauses, changements de direction) tirées
+// avec une graine fixe. La position ne dépend que de l'horloge de course : identique sur les deux écrans.
+function construireCrabe(c, def, graine) {
+  // (appelée pendant la construction des circuits, avant la déclaration de borne / angleDiff : versions locales)
+  const borne = (v, a, b) => v < a ? a : v > b ? b : v;
+  const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+  const rnd = aleaGraine(graine), demi = c.largeur / 2, s0 = def.s * c.L, ds = def.long / 2;
+  const latMax = demi - PIEGES.CRABE_MARGE_BORD;
+  const pas = 8, debut = s0 - ds - 40, ech = [];
+  for (let s = debut; s <= s0 + ds + 40; s += pas) ech.push(pointSur(c, s));
+  const versMonde = (s, l) => {
+    const u = borne((s - debut) / pas, 0, ech.length - 1.001), i = Math.floor(u), f = u - i, p = ech[i], q = ech[i + 1];
+    const a = p.a + angleDiff(q.a, p.a) * f, x = p.x + (q.x - p.x) * f, y = p.y + (q.y - p.y) * f;
+    return { x: x + Math.sin(a) * l, y: y - Math.cos(a) * l, a };
+  };
+  const etapes = [];
+  let t = 0, s = s0 + (rnd() - 0.5) * ds, l = (rnd() - 0.5) * latMax, face = null;
+  const s00 = s, l00 = l;
+  const ajouterMarche = (s1, l1) => {
+    const p0 = versMonde(s, l), p1 = versMonde(s1, l1), lg = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    if (lg < 20) return;
+    // il marche de côté : il fait face perpendiculairement à sa marche, du côté des motos qui arrivent
+    const mv = Math.atan2(p1.y - p0.y, p1.x - p0.x), contre = p0.a + Math.PI;
+    face = Math.cos(angleDiff(mv + Math.PI / 2, contre)) >= 0 ? mv + Math.PI / 2 : mv - Math.PI / 2;
+    const dur = lg / PIEGES.VITESSE_CRABE * 1000;
+    etapes.push({ t0: t, t1: t + dur, s0: s, l0: l, s1, l1, face, marche: true });
+    t += dur; s = s1; l = l1;
+  };
+  while (t < PIEGES.CYCLE_CRABE_MS) {
+    const r = rnd();
+    if (r < 0.28) {                                        // pause
+      const dur = 600 + rnd() * 1900, f = face ?? versMonde(s, l).a + Math.PI;
+      etapes.push({ t0: t, t1: t + dur, s0: s, l0: l, s1: s, l1: l, face: f, marche: false }); t += dur; face = f;
+    } else if (r < 0.62) ajouterMarche(s, (rnd() * 2 - 1) * latMax);              // traverse la piste
+    else if (r < 0.82) ajouterMarche(s0 + (rnd() * 2 - 1) * ds, l);              // longe la piste
+    else ajouterMarche(s0 + (rnd() * 2 - 1) * ds, (rnd() * 2 - 1) * latMax);     // en diagonale
+  }
+  ajouterMarche(s00, l00);                                 // retour au point de départ : le cycle boucle
+  if (etapes[0]) etapes[0].face = etapes[0].face ?? face;
+  for (const e of etapes) if (e.face === null) e.face = face;
+  return { etapes, T: t, versMonde, rayon: PIEGES.RAYON_CRABE };
+}
+
+function positionCrabe(cr, tc) {
+  const t = modulo(Math.max(0, tc), cr.T), E = cr.etapes;
+  let lo = 0, hi = E.length - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (E[mid].t0 <= t) lo = mid; else hi = mid - 1; }
+  const e = E[lo], f = borne((t - e.t0) / (e.t1 - e.t0), 0, 1), k = f * f * (3 - 2 * f);
+  const p = cr.versMonde(e.s0 + (e.s1 - e.s0) * k, e.l0 + (e.l1 - e.l0) * k);
+  return { x: p.x, y: p.y, a: e.face, marche: e.marche, pas: e.marche ? (t - e.t0) / 1000 : 0 };
+}
+
+// Rochers de la course en cours : cassé (horodatage synchronisé) puis réapparition 15 s plus tard
+function initialiserPieges() {
+  jeu.rochers = (Circuit.rochers || []).map((r) => ({ x: r.x, y: r.y, r: PIEGES.RAYON_ROCHER, graine: r.graine,
+    casse: null, solide: true, apparition: -1e9 }));
+  jeu.crabesPos = (Circuit.crabes || []).map((cr) => positionCrabe(cr, -1));
+  jeu.crabesLeve = (Circuit.crabes || []).map(() => -1e9);
+}
+
+function casserRocher(i, tc, now, parMoi) {
+  const r = jeu.rochers[i];
+  r.casse = tc; r.solide = false;
+  for (let k = 0; k < 26; k++) {          // éclats de roche
+    const a = Math.random() * Math.PI * 2, v = 80 + Math.random() * 320;
+    jeu.particules.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vie: 0.4 + Math.random() * 0.5, vieMax: 0.9,
+      couleur: ['#9a8a90', '#c9a89a', '#6e5a5f', '#ffb37a'][k % 4] });
+  }
+  const d = Circuit.decor;
+  if (d && d.poussiere) for (let k = 0; k < 18; k++) {
+    const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 120;
+    d.poussiere.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 8 + Math.random() * 10, vie: 1.1, vieMax: 1.1 });
+  }
+  jeu.flashs.push({ x: r.x, y: r.y, t: now, couleur: '#ff7a3a', petit: true });
+  if (parMoi) {
+    jeu.nbRochersCasses++;
+    if (jeu.mode === 'duo') envoyerFiable({ t: 'rocher', r: jeu.idCourse, i, tc });
+  }
+}
+
+// À chaque pas : position des crabes, réapparition des rochers, chocs de MA moto
+function majPieges(now, tc, enCourse) {
+  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+  (Circuit.crabes || []).forEach((cr, i) => {
+    const p = positionCrabe(cr, tc);
+    jeu.crabesPos[i] = p;
+    for (const m of motos) if (Math.hypot(m.x - p.x, m.y - p.y) < m.rayon + cr.rayon + 6) jeu.crabesLeve[i] = now;
+  });
+  for (const r of jeu.rochers) {
+    if (r.solide || r.casse === null || tc < r.casse + PIEGES.REAPPARITION_ROCHER_MS) continue;
+    if (motos.some((m) => Math.hypot(m.x - r.x, m.y - r.y) < m.rayon + r.r + 4)) continue;   // une moto est dessus : on attend
+    r.solide = true; r.apparition = now;
+  }
+  if (!enCourse) return;
+  const m = jeu.moi;
+  jeu.rochers.forEach((r, i) => {
+    if (!r.solide) return;
+    const dx = m.x - r.x, dy = m.y - r.y, d = Math.hypot(dx, dy), dMin = m.rayon + r.r;
+    if (d >= dMin) return;
+    const nx = d > 1e-3 ? dx / d : -Math.cos(m.a), ny = d > 1e-3 ? dy / d : -Math.sin(m.a);
+    const face = -(Math.cos(m.a) * nx + Math.sin(m.a) * ny);       // 1 = on fonce droit dessus
+    if (face > 0.15 && m.poids * m.v >= PIEGES.SEUIL_CASSE_ROCHER) {
+      m.v *= 1 - PIEGES.PERTE_ROCHER_CASSE;
+      casserRocher(i, tc, now, true);
+      return;
+    }
+    // Pas assez d'élan : le rocher tient bon, comme un mur (on rebondit et on s'arrête presque)
+    m.x = r.x + nx * dMin; m.y = r.y + ny * dMin;
+    if (face > 0 && m.cooldownPiege <= 0) {
+      const v0 = m.v;
+      m.v *= 1 - PIEGES.PERTE_ROCHER_BLOQUE * face;
+      m.kx += nx * Math.min(220, v0 * 0.45 * face); m.ky += ny * Math.min(220, v0 * 0.45 * face);
+      m.cooldownPiege = 0.25; m.dernierChoc = now; m.contactMur = 0.15;
+    }
+  });
+  (Circuit.crabes || []).forEach((cr, i) => {
+    const p = jeu.crabesPos[i], dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy), dMin = m.rayon + cr.rayon;
+    if (d >= dMin) return;
+    const nx = d > 1e-3 ? dx / d : -Math.cos(m.a), ny = d > 1e-3 ? dy / d : -Math.sin(m.a);
+    m.x = p.x + nx * dMin; m.y = p.y + ny * dMin;                 // le crabe ne bouge pas : c'est la moto qui rebondit
+    if (m.cooldownPiege <= 0) {
+      const v0 = m.v;
+      m.v *= 1 - PIEGES.PERTE_CRABE;
+      const k = Math.min(PIEGES.REBOND_CRABE_MAX, 120 + v0 * 0.55);
+      m.kx += nx * k; m.ky += ny * k;
+      m.cooldownPiege = 0.4; m.dernierChoc = now;
+      jeu.nbChocsCrabes++;
+      etincelles(m.x - nx * m.rayon, m.y - ny * m.rayon, '#ff4d6d', 8, 160);
+    }
+  });
+}
+
+// Les rochers et les crabes arrêtent les projectiles
+function projectileArrete(p) {
+  for (const r of jeu.rochers) if (r.solide && Math.hypot(p.x - r.x, p.y - r.y) < r.r + RAYON_PROJECTILE) {
+    etincelles(p.x, p.y, '#d8c2b8', 7, 140); return true;
+  }
+  for (let i = 0; i < (Circuit.crabes || []).length; i++) {
+    const c = jeu.crabesPos[i];
+    if (c && Math.hypot(p.x - c.x, p.y - c.y) < Circuit.crabes[i].rayon + RAYON_PROJECTILE) { etincelles(p.x, p.y, '#ff4d6d', 8, 150); return true; }
+  }
+  return false;
+}
+
+function dessinerRocherPiege(r, now, tc) {
+  let k = 1, alpha = 1;
+  if (!r.solide) {
+    if (r.casse !== null && tc >= r.casse + PIEGES.REAPPARITION_ROCHER_MS) alpha = 0.25;   // prêt à revenir, une moto est dessus
+    else return;
+  }
+  const age = now - r.apparition;
+  if (r.solide && age < 600) k = 0.55 + 0.45 * (age / 600);
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.translate(r.x, r.y); ctx.scale(k, k);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';                          // ombre bien marquée
+  ctx.beginPath(); ctx.ellipse(r.r * 0.35, r.r * 0.45, r.r * 1.12, r.r * 0.95, 0.3, 0, Math.PI * 2); ctx.fill();
+  dessinerRoche(ctx, 0, 0, r.r * 1.08, 0.4, r.graine, '#b5a6ae', '#3e3239', false);
+  ctx.strokeStyle = 'rgba(255, 214, 190, 0.9)'; ctx.lineWidth = 2;  // liseré clair : il ressort sur le sol rouge
+  dessinerRoche(ctx, 0, 0, r.r * 1.08, 0.4, r.graine, 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', false); ctx.stroke();
+  ctx.strokeStyle = 'rgba(40, 20, 30, 0.7)'; ctx.lineWidth = 1.5;   // fissures
+  ctx.beginPath(); ctx.moveTo(-r.r * 0.5, -r.r * 0.1); ctx.lineTo(-r.r * 0.05, r.r * 0.12); ctx.lineTo(r.r * 0.35, -r.r * 0.3); ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.beginPath(); ctx.ellipse(-r.r * 0.35, -r.r * 0.4, r.r * 0.32, r.r * 0.16, -0.5, 0, Math.PI * 2); ctx.fill();
+  if (r.solide && age < 600) {                                      // petit effet d'apparition
+    ctx.globalAlpha = 1 - age / 600; ctx.strokeStyle = '#ffb37a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, r.r * (1.2 + age / 300), 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Crabe de l'espace vu de dessus : carapace rouge sombre à liseré néon, grosses pinces, pattes qui marchent
+function dessinerCrabe(p, R, levee, now) {
+  const leve = borne(1 - (now - levee - 350) / 400, 0, 1) * borne((now - levee) / 120, 0, 1);
+  ctx.save();
+  ctx.translate(p.x, p.y); ctx.rotate(p.a);   // l'avant (pinces) vers +x
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+  ctx.beginPath(); ctx.ellipse(8, 10, R * 1.5, R * 1.25, 0, 0, Math.PI * 2); ctx.fill();
+  // Pattes : 4 de chaque côté, elles bougent quand il marche
+  ctx.strokeStyle = '#5a0a10'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const cote of [1, -1]) for (let k = 0; k < 4; k++) {
+    const ph = p.marche ? Math.sin(p.pas * 14 + k * 1.7 + (cote > 0 ? 0 : Math.PI)) : 0;
+    const bx = -R * 0.55 + k * R * 0.33, by = cote * R * 0.62;
+    const gx = bx + ph * 6 - 4, gy = cote * (R * 1.28 + 3 * Math.abs(ph));
+    ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo((bx + gx) / 2 - 3, (by + gy) / 2 + cote * 6); ctx.lineTo(gx, gy); ctx.stroke();
+  }
+  ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.6;
+  for (const cote of [1, -1]) for (let k = 0; k < 4; k++) {
+    const ph = p.marche ? Math.sin(p.pas * 14 + k * 1.7 + (cote > 0 ? 0 : Math.PI)) : 0;
+    const bx = -R * 0.55 + k * R * 0.33, gx = bx + ph * 6 - 4, gy = cote * (R * 1.28 + 3 * Math.abs(ph));
+    ctx.beginPath(); ctx.moveTo((bx + gx) / 2 - 3, (cote * R * 0.62 + gy) / 2 + cote * 6); ctx.lineTo(gx, gy); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Pinces (levées et ouvertes après un choc)
+  for (const cote of [1, -1]) {
+    const ax = R * 0.75, ay = cote * R * 0.45;
+    const px = R * (1.35 + 0.35 * leve), py = cote * R * (0.75 + 0.25 * leve);
+    ctx.strokeStyle = '#6e0c14'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(px, py); ctx.stroke();
+    ctx.save(); ctx.translate(px, py); ctx.rotate(cote * (0.25 + 0.4 * leve)); ctx.scale(1 + 0.25 * leve, 1 + 0.25 * leve);
+    ctx.fillStyle = '#9b1420'; ctx.strokeStyle = '#ff4d6d'; ctx.lineWidth = 1.8;
+    const ouv = 0.25 + 0.45 * leve + (p.marche ? 0.1 * Math.sin(p.pas * 6) : 0);
+    ctx.beginPath(); ctx.ellipse(6, 0, 12, 8.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    for (const s of [1, -1]) {
+      ctx.beginPath(); ctx.moveTo(12, s * 2); ctx.quadraticCurveTo(24, s * (4 + 10 * ouv), 28, s * (2 + 6 * ouv));
+      ctx.quadraticCurveTo(20, s * (1 + 3 * ouv), 14, s * 1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // Carapace avec reflets néon
+  ctx.shadowColor = '#ff2a4a'; ctx.shadowBlur = 14;
+  const gr = ctx.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R * 1.15);
+  gr.addColorStop(0, '#d8303a'); gr.addColorStop(0.55, '#8a0f18'); gr.addColorStop(1, '#3a0408');
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.ellipse(0, 0, R * 1.0, R * 0.85, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#ff5a78'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 120, 150, 0.55)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-R * 0.6, 0); ctx.quadraticCurveTo(0, -R * 0.2, R * 0.6, 0); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.45, Math.PI * 0.75, Math.PI * 1.25); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.45, -Math.PI * 0.25, Math.PI * 0.25); ctx.stroke();
+  ctx.fillStyle = 'rgba(255, 200, 210, 0.35)';
+  ctx.beginPath(); ctx.ellipse(-R * 0.35, -R * 0.35, R * 0.3, R * 0.14, -0.6, 0, Math.PI * 2); ctx.fill();
+  // Yeux sur pédoncules
+  for (const cote of [1, -1]) {
+    ctx.strokeStyle = '#5a0a10'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(R * 0.7, cote * R * 0.18); ctx.lineTo(R * 0.98, cote * R * 0.28); ctx.stroke();
+    ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(R * 1.0, cote * R * 0.28, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#120004'; ctx.beginPath(); ctx.arc(R * 1.03, cote * R * 0.28, 2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function dessinerPieges(now) {
+  if (!jeu.rochers.length && !(Circuit.crabes || []).length) return;
+  const tc = now - jeu.departA;
+  for (const r of jeu.rochers) dessinerRocherPiege(r, now, tc);
+  (Circuit.crabes || []).forEach((cr, i) => dessinerCrabe(jeu.crabesPos[i] || positionCrabe(cr, tc), cr.rayon, jeu.crabesLeve[i], now));
+}
+
+/* =====================================================================
    3. PHYSIQUE — motos, murs, chocs, boîtes, projectiles
    ===================================================================== */
 
@@ -1685,7 +2344,7 @@ const AUCUNE_COMMANDE = { gauche: false, droite: false, haut: false, bas: false,
 function nouvelleMoto(slot, type) {
   const m = { slot, x: 0, y: 0, a: 0, v: 0, w: 0, jauge: 1, fb: 0, boostActif: false,
     kx: 0, ky: 0, progres: 0, sPrec: 0, arrivee: false, contactMur: 0, cooldownChoc: 0,
-    dernierChoc: -1e9, traine: [], tTraine: 0, cam: null,
+    dernierChoc: -1e9, traine: [], tTraine: 0, cam: null, cooldownPiege: 0,
     munitions: 0, dernierTir: -1e9, ralentiJusqua: 0, immuniteJusqua: 0, ralenti: false, immun: false,
     toursFaits: 0, debutTour: 0, meilleurTour: null, annonce: null };
   appliquerVehicule(m, type);
@@ -1749,6 +2408,7 @@ function avancerMoto(m, cmd, dt, maintenant) {
   const amorti = Math.exp(-AMORTI_POUSSEE * dt);
   m.kx *= amorti; m.ky *= amorti;
   m.cooldownChoc -= dt;
+  m.cooldownPiege -= dt;
   m.contactMur = Math.max(0, m.contactMur - dt);
 
   // Murs : on ne traverse pas, on glisse, et on perd de la vitesse proportionnellement à v
@@ -1811,11 +2471,11 @@ function chocMotos(moi, adv) {
 const boiteVisible = (b, tc) => b.prise === null || tc >= b.prise + REAPPARITION_BOITE_MS;
 
 function ramasserBoites(tc) {
-  const m = jeu.moi;
+  const m = jeu.moi, vh = VEHICULES[m.type];
   jeu.boites.forEach((b, i) => {
-    if (m.munitions >= MUNITIONS_MAX || !boiteVisible(b, tc)) return; // réserve pleine : on laisse la boîte
+    if (m.munitions >= vh.munitionsMax || !boiteVisible(b, tc)) return; // réserve pleine : on laisse la boîte
     if (Math.hypot(m.x - b.x, m.y - b.y) > RAYON_PRISE_BOITE - RAYON_MOTO + m.rayon) return;
-    m.munitions += Math.min(MUNITIONS_PAR_BOITE, MUNITIONS_MAX - m.munitions);
+    m.munitions += Math.min(vh.munitionsParBoite, vh.munitionsMax - m.munitions);   // jamais au-delà du maximum
     b.prise = tc;
     jeu.nbBoites++;
     etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
@@ -1844,7 +2504,7 @@ function avancerProjectile(p, dt) {
   if (projeter(p.x, p.y).dist > Circuit.largeur / 2 - RAYON_PROJECTILE) {   // il touche un mur
     p.mort = true;
     etincelles(p.x, p.y, couleurSlot(p.proprio), 6, 120);
-  }
+  } else if (jeu.rochers.length + jeu.crabesPos.length && projectileArrete(p)) p.mort = true;   // rocher ou crabe
 }
 
 // C'est la victime qui détecte qu'elle est touchée (jamais par son propre tir)
@@ -1970,7 +2630,7 @@ function brancherConnexion(c) {
     demarrerMinuteurReseau();
     if (!Reseau.estHote) {
       majSalon('Connecté ! Préparation de la course');
-      envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi });
+      envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi, co: jeu.couleurMoi });
     } else {
       majSalon('Adversaire trouvé ! Préparation de la course');
     }
@@ -2013,9 +2673,11 @@ function recevoir(m) {
     case 'hello':
       jeu.nomAdv = String(m.nom || 'Adversaire').trim().slice(0, 14) || 'Adversaire';
       jeu.vehAdv = VEHICULES[m.v] ? m.v : VEHICULE_DEFAUT;
+      jeu.couleurAdv = couleurPerso(m.co) ? m.co : '';      // seules les couleurs proposées sont acceptées (pas de vert)
+      majCouleurs(true);
       if (Reseau.estHote) {
-        // L'hôte répond avec son pseudo, son véhicule ET les réglages de la course, puis lance la synchro
-        envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle });
+        // L'hôte répond avec son pseudo, son véhicule, sa couleur ET les réglages de la course, puis lance la synchro
+        envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi, co: jeu.couleurMoi, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle });
         majSalon(jeu.nomAdv + ' a rejoint la partie ! Synchronisation');
         attendreSynchroPuisLancer();
       } else {
@@ -2052,6 +2714,16 @@ function recevoir(m) {
       // max : les deux joueurs finissent avec la même heure de prise, donc la même réapparition
       b.prise = b.prise === null ? m.tc : Math.max(b.prise, m.tc);
       etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
+      break;
+    }
+    case 'rocher': {                            // l'adversaire a brisé un rocher
+      if (m.r !== jeu.idCourse || !jeu.rochers[m.i]) return;
+      const r = jeu.rochers[m.i];
+      if (r.casse !== null && Math.abs(m.tc - r.casse) < PIEGES.REAPPARITION_ROCHER_MS) {
+        // Cassé presque en même temps des deux côtés : on garde la date la plus tardive (même réapparition partout)
+        r.casse = Math.max(r.casse, m.tc);
+        if (r.solide) { r.solide = false; }
+      } else if (r.casse === null || m.tc > r.casse) casserRocher(m.i, m.tc, now, false);
       break;
     }
     case 'tir': {                               // l'adversaire a tiré
@@ -2217,6 +2889,11 @@ const jeu = {
   idCourse: 0, departA: 0, monTemps: null, tempsAdv: null,
   rejouerMoi: false, rejouerAdv: false,
   boites: [], projectiles: [], particules: [], flashs: [], coeursFx: [],
+  rochers: [], crabesPos: [], crabesLeve: [],      // pièges (Lune Rouge)
+  nbRochersCasses: 0, nbChocsCrabes: 0,
+  couleurMoi: '', couleurAdv: '',                   // couleurs choisies (« Personnaliser »), '' = couleur par défaut
+  couleurs: [COULEURS[0], COULEURS[1]],             // couleur réelle de chaque slot pour la course
+  boucleSuspendue: false,                           // tests : simulation pilotée à la main
   demandeTir: false, videJusqua: 0, compteurTirs: 0,
   nbChocs: 0, nbBoites: 0, nbTirs: 0, nbTouchesRecues: 0, nbTouchesInfligees: 0,
   nbTours: 1,            // nombre de tours de la course (choisi par le créateur)
@@ -2232,20 +2909,71 @@ function appliquerReglagesHote(m) {
   if (m.ech !== undefined) jeu.echelle = borne(+m.ech || 1, TAILLE_GLOBALE_MIN / 100, TAILLE_GLOBALE_MAX / 100);
 }
 
-// Couleur d'un joueur : cyan / orange, ou vert néon pour le pseudo « Appu »
-// (si les deux s'appellent Appu, le deuxième garde sa couleur normale).
-const estAppu = (nom) => String(nom || '').trim().toLowerCase() === PSEUDO_VERT;
-const nomSlot = (slot) => slot === jeu.slotMoi ? jeu.nomMoi : (jeu.mode === 'duo' ? jeu.nomAdv : '');
-function couleurSlot(slot) {
-  if (slot === 0 && estAppu(nomSlot(0))) return VERT_APPU;
-  if (slot === 1 && estAppu(nomSlot(1)) && !estAppu(nomSlot(0))) return VERT_APPU;
-  return COULEURS[slot];
+// --- Couleurs des joueurs ---
+// Pseudo « Appu » : vert néon (exclusif). Pseudo « PD » : arc-en-ciel. Sinon : la couleur choisie
+// dans « Personnaliser », ou cyan / orange par défaut. Si les deux ont la même, celui qui a rejoint
+// (slot 1) reçoit une autre couleur pour cette course. Calcul identique sur les deux écrans.
+const pseudoNormalise = (nom) => String(nom || '').trim().toLowerCase();
+const estAppu = (nom) => pseudoNormalise(nom) === PSEUDO_VERT;
+const estArcEnCiel = (nom) => pseudoNormalise(nom) === PSEUDO_ARC;
+const couleurSpeciale = (nom) => estAppu(nom) ? VERT_APPU : estArcEnCiel(nom) ? ARC_EN_CIEL : null;
+const couleurPerso = (id) => COULEURS_PERSO.find((c) => c.id === id) || null;
+const nomCouleur = (c) => c === VERT_APPU ? 'vert' : c === ARC_EN_CIEL ? 'arc-en-ciel' : ((COULEURS_PERSO.find((p) => p.c === c) || {}).nom || '');
+const arcEnCiel = (t, decalage = 0) => 'hsl(' + Math.round(modulo(t * 0.15 + decalage, 360)) + ', 100%, 62%)';
+
+function calculerCouleurs(noms, choix) {
+  const res = [0, 1].map((s) => couleurSpeciale(noms[s]) || (couleurPerso(choix[s]) || {}).c || COULEURS[s]);
+  let change = false;
+  if (res[1] === res[0]) {
+    const perso = (couleurPerso(choix[1]) || {}).c;
+    res[1] = couleurSpeciale(noms[1]) && perso && perso !== res[0] ? perso
+      : [COULEURS[1], COULEURS[0], ...COULEURS_PERSO.map((c) => c.c)].find((c) => c !== res[0]);
+    change = !!(choix[1] || couleurSpeciale(noms[1]));
+  }
+  return { couleurs: res, change };
+}
+
+// Met à jour jeu.couleurs ; en salon, prévient si la couleur de celui qui a rejoint a changé
+function majCouleurs(salon = false) {
+  if (jeu.mode === 'solo') {
+    jeu.couleurs = [couleurSpeciale(jeu.nomMoi) || (couleurPerso(jeu.couleurMoi) || {}).c || COULEURS[0], COULEURS[1]];
+    return;
+  }
+  const hote = Reseau.estHote;
+  const noms = hote ? [jeu.nomMoi, jeu.nomAdv] : [jeu.nomAdv, jeu.nomMoi];
+  const choix = hote ? [jeu.couleurMoi, jeu.couleurAdv] : [jeu.couleurAdv, jeu.couleurMoi];
+  const r = calculerCouleurs(noms, choix);
+  jeu.couleurs = r.couleurs;
+  if (!salon) return;
+  const zone = $('salon-couleur');
+  if (r.change) {
+    zone.textContent = hote
+      ? jeu.nomAdv + ' avait la même couleur que toi : il ou elle roulera en ' + nomCouleur(r.couleurs[1]) + ' pour cette course.'
+      : jeu.nomAdv + ' a déjà cette couleur : tu rouleras en ' + nomCouleur(r.couleurs[1]) + ' pour cette course.';
+    montrer('salon-couleur');
+  } else cacher('salon-couleur');
+}
+
+const estArcSlot = (slot) => jeu.couleurs[slot] === ARC_EN_CIEL;
+function couleurSlot(slot, now = performance.now()) {
+  const c = jeu.couleurs[slot] || COULEURS[slot];
+  return c === ARC_EN_CIEL ? arcEnCiel(now) : c;
+}
+// Pastille ronde (HUD, mini-carte) : couleur du joueur, ou roue arc-en-ciel qui tourne
+function remplirPastille(g, slot, x, y, r, now) {
+  if (estArcSlot(slot) && g.createConicGradient) {
+    const gr = g.createConicGradient(now / 400, x, y);
+    for (let k = 0; k <= 6; k++) gr.addColorStop(k / 6, `hsl(${k * 60}, 100%, 60%)`);
+    g.fillStyle = gr;
+  } else g.fillStyle = couleurSlot(slot, now);
+  g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
 }
 
 function preparerDuo() {
   if (jeu.mode === 'duo') return;
   jeu.mode = 'duo';
   jeu.slotMoi = Reseau.estHote ? 0 : 1;
+  majCouleurs();
   jeu.moi = nouvelleMoto(jeu.slotMoi, jeu.vehMoi);
   jeu.adv = nouvelleMoto(1 - jeu.slotMoi, jeu.vehAdv);
   jeu.phase = 'attente';
@@ -2259,6 +2987,7 @@ function lancerSolo() {
   jeu.slotMoi = 0;
   jeu.adv = null; jeu.etatAdv = null;
   jeu.moi = nouvelleMoto(0, jeu.vehMoi);
+  majCouleurs();
   cacherEcrans();
   montrer('btn-quitter');
   lancerCourseLocale(performance.now() + COMPTE_A_REBOURS_MS, jeu.idCourse + 1);
@@ -2280,6 +3009,8 @@ function lancerCourseLocale(departA, idCourse) {
   jeu.boites = Circuit.boites.map((b) => ({ x: b.x, y: b.y, prise: null }));
   jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.coeursFx = [];
   jeu.demandeTir = false;
+  initialiserPieges();
+  if (Circuit.decor && Circuit.decor.poussiere) Circuit.decor.poussiere = [];
   placerSurGrille(jeu.moi);
   if (jeu.adv) placerSurGrille(jeu.adv);
   cacher('ecran-resultats');
@@ -2295,6 +3026,8 @@ function pasSimulation(dt, now) {
 
   if (jeu.demandeTir) { jeu.demandeTir = false; if (enCourse) tirer(now, tc); }
   if (enCourse) ramasserBoites(tc);
+  if (Circuit.rochers.length || Circuit.crabes.length) majPieges(now, tc, enCourse);
+  if (Circuit.style === 'lune') majPoussiere(dt);
 
   if (jeu.mode === 'duo') {
     majAdversaire(dt, now);
@@ -2386,6 +3119,7 @@ function boucle(t) {
   if (dt > 0.25) dt = 0.25;           // onglet en arrière-plan : on ne rattrape pas des secondes
   accumulateur += dt;
   const now = performance.now();
+  if (jeu.boucleSuspendue) accumulateur = 0;
   while (accumulateur >= PAS_SIMULATION) { pasSimulation(PAS_SIMULATION, now); accumulateur -= PAS_SIMULATION; }
   if (jeu.mode === 'duo') envoyerEtat(now);
   rendu(now);
@@ -2510,6 +3244,7 @@ function dessinerVue(v, H, now) {
   if (Circuit.decor) dessinerHabitants(now, vue);
   dessinerLigneDepart();
   dessinerBoites(now);
+  dessinerPieges(now);
 
   // Traînées (décoratives), projectiles, éclats, puis ma moto, puis l'adversaire TOUJOURS au premier plan
   const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
@@ -2517,8 +3252,8 @@ function dessinerVue(v, H, now) {
   dessinerProjectiles();
   dessinerEffets(now);
   if (jeu.coeursFx.length) dessinerExplosionsCoeurs(now);
-  dessinerMoto(jeu.moi, couleurSlot(jeu.moi.slot), null, now);
-  if (jeu.adv) dessinerMoto(jeu.adv, couleurSlot(jeu.adv.slot), v.estMoi ? jeu.nomAdv : null, now);
+  dessinerMoto(jeu.moi, couleurSlot(jeu.moi.slot, now), null, now);
+  if (jeu.adv) dessinerMoto(jeu.adv, couleurSlot(jeu.adv.slot, now), v.estMoi ? jeu.nomAdv : null, now);
   dessinerBoum(now);
   ctx.restore();
 }
@@ -2527,6 +3262,7 @@ function dessinerVue(v, H, now) {
 function dessinerHabitants(now, vue) {
   if (Circuit.style === 'ville') { dessinerVilleAnimee(now, vue); return; }
   if (Circuit.style === 'coeurs') { dessinerCoeursAnimes(now, vue); return; }
+  if (Circuit.style === 'lune') { dessinerLuneAnimee(now, vue); return; }
   const tc = now - jeu.departA, d = Circuit.decor;
   const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
   for (const t of d.tigres) {
@@ -2587,8 +3323,9 @@ function dessinerBoites(now) {
 }
 
 function dessinerProjectiles() {
+  const now = performance.now();
   for (const p of jeu.projectiles) {
-    const coul = couleurSlot(p.proprio);
+    const coul = estArcSlot(p.proprio) ? arcEnCiel(now * 3, p.id * 47) : couleurSlot(p.proprio, now);
     ctx.save();
     ctx.translate(p.x, p.y); ctx.rotate(p.a);
     const gr = ctx.createLinearGradient(-60, 0, 0, 0);
@@ -2606,8 +3343,8 @@ function dessinerEffets(now) {
   // Flash court
   for (const f of jeu.flashs) {
     const age = (now - f.t) / 1000;
-    if (age > 0.3) continue;
-    const r = 40 + age * 500, a = 1 - age / 0.3;
+    if (age > 0.3 || age < 0) continue;
+    const r = (f.petit ? 22 + age * 200 : 40 + age * 500), a = (1 - age / 0.3) * (f.petit ? 0.7 : 1);
     const gr = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, r);
     gr.addColorStop(0, `rgba(255,255,255,${0.9 * a})`);
     gr.addColorStop(0.4, f.couleur);
@@ -2627,6 +3364,7 @@ function dessinerEffets(now) {
 
 function dessinerBoum(now) {
   for (const f of jeu.flashs) {
+    if (f.petit) continue;            // rocher brisé : flash, mais pas de « BOUM ! »
     const age = (now - f.t) / 1000;
     ctx.globalAlpha = Math.max(0, 1 - age / 0.9);
     ctx.font = '900 34px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif';
@@ -2641,11 +3379,13 @@ function dessinerBoum(now) {
 function dessinerTraine(m, now) {
   const tr = m.traine;
   if (tr.length < 2) return;
-  ctx.strokeStyle = couleurSlot(m.slot); ctx.lineWidth = TRAINEE_EPAISSEUR; ctx.lineCap = 'round';
+  const arc = estArcSlot(m.slot);
+  ctx.strokeStyle = couleurSlot(m.slot, now); ctx.lineWidth = TRAINEE_EPAISSEUR; ctx.lineCap = 'round';
   for (let i = 1; i < tr.length; i++) {
     const vie = 1 - (now - tr[i].t) / (TRAINEE_DUREE * 1000);
     if (vie <= 0) continue;
-    ctx.globalAlpha = TRAINEE_OPACITE * vie;
+    if (arc) ctx.strokeStyle = arcEnCiel(now, (tr.length - i) * 22);   // les couleurs se succèdent le long de la traînée
+    ctx.globalAlpha = TRAINEE_OPACITE * vie * (arc ? 1.15 : 1);
     ctx.beginPath(); ctx.moveTo(tr[i - 1].x, tr[i - 1].y); ctx.lineTo(tr[i].x, tr[i].y); ctx.stroke();
   }
   ctx.globalAlpha = 1;
@@ -2705,9 +3445,13 @@ function dessinerMoto(m, couleur, etiquette, now) {
     ctx.fillStyle = '#fff';
     for (let i = 0; i < 4; i++) ctx.fillRect((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 24, 2, 2);
   }
-  // Carrosserie (forme propre au véhicule, couleur du joueur)
+  // Carrosserie (forme propre au véhicule, couleur du joueur ; arc-en-ciel qui défile pour le pseudo PD)
   ctx.shadowColor = couleur; ctx.shadowBlur = 16;
-  ctx.fillStyle = couleur;
+  if (estArcSlot(m.slot)) {
+    const gr = ctx.createLinearGradient(-16, 0, 22, 0), t = now * 0.3;
+    for (let k = 0; k <= 5; k++) gr.addColorStop(k / 5, `hsl(${Math.round(modulo(t + k * 60, 360))}, 100%, 60%)`);
+    ctx.fillStyle = gr;
+  } else ctx.fillStyle = couleur;
   tracerCarrosserie(ctx, m.type);
   ctx.fill();
   ctx.shadowBlur = 0;
@@ -2729,7 +3473,7 @@ function formaterTemps(ms) {
 }
 
 function dessinerHUD(v, H, now) {
-  const u = dpr, m = v.moto, coul = couleurSlot(m.slot);
+  const u = dpr, m = v.moto, coul = couleurSlot(m.slot, now);
   const x0 = v.x, w = v.w;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.textBaseline = 'alphabetic';
@@ -2746,8 +3490,8 @@ function dessinerHUD(v, H, now) {
   // Nom + rôle
   ctx.font = `600 ${15 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.textAlign = 'left';
+  remplirPastille(ctx, m.slot, x0 + 24 * u, 28 * u, 6 * u, now);
   ctx.fillStyle = coul;
-  ctx.beginPath(); ctx.arc(x0 + 24 * u, 28 * u, 6 * u, 0, Math.PI * 2); ctx.fill();
   const nom = v.estMoi ? jeu.nomMoi + ' (toi)' : jeu.nomAdv;
   ctx.fillText(nom, x0 + 38 * u, 33 * u);
 
@@ -2788,6 +3532,17 @@ function dessinerHUD(v, H, now) {
       ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.arc(px, py, 1.8 * u, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.fillStyle = '#b7aab0';            // rochers : petits points gris
+    for (const r of jeu.rochers) {
+      if (!r.solide) continue;
+      const [px, py] = pos(r.x, r.y);
+      ctx.beginPath(); ctx.arc(px, py, 1.7 * u, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#ff2a3a';            // crabes : petits points rouges
+    for (const c of jeu.crabesPos) {
+      const [px, py] = pos(c.x, c.y);
+      ctx.beginPath(); ctx.arc(px, py, 2.6 * u, 0, Math.PI * 2); ctx.fill();
+    }
     if (Circuit.style === 'tigre') {    // Ganesh : petit point doré
       const gp = positionGanesh(Circuit, tempsGanesh(now)), [px, py] = pos(gp.x, gp.y);
       ctx.fillStyle = '#ffd36b'; ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 6 * u;
@@ -2796,31 +3551,37 @@ function dessinerHUD(v, H, now) {
     }
     const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
     for (const mo of motos) {
-      const [px, py] = pos(mo.x, mo.y), cm = couleurSlot(mo.slot);
-      ctx.fillStyle = cm;
+      const [px, py] = pos(mo.x, mo.y), cm = couleurSlot(mo.slot, now);
       ctx.shadowColor = cm; ctx.shadowBlur = 8 * u;
-      ctx.beginPath(); ctx.arc(px, py, (mo === m ? 4.5 : 3.5) * u, 0, Math.PI * 2); ctx.fill();
+      remplirPastille(ctx, mo.slot, px, py, (mo === m ? 4.5 : 3.5) * u, now);
       ctx.shadowBlur = 0;
     }
   }
 
-  // Munitions (icônes de 0 à 4)
+  // Munitions : une icône par munition de la réserve (jusqu'à 10) + compteur « 7 / 10 »
+  const maxMun = VEHICULES[m.type].munitionsMax, pasMun = maxMun > 6 ? 11 : 15, largMun = maxMun > 6 ? 7 : 9;
   const ix = x0 + 22 * u, iy = H - 122 * u;
-  for (let i = 0; i < MUNITIONS_MAX; i++) {
-    const x = ix + i * 18 * u;
-    ctx.beginPath(); ctx.roundRect(x, iy, 10 * u, 18 * u, [5 * u, 5 * u, 2 * u, 2 * u]);
-    if (i < m.munitions) { ctx.fillStyle = coul; ctx.shadowColor = coul; ctx.shadowBlur = 8 * u; ctx.fill(); ctx.shadowBlur = 0; }
+  for (let i = 0; i < maxMun; i++) {
+    const x = ix + i * pasMun * u;
+    ctx.beginPath(); ctx.roundRect(x, iy, largMun * u, 18 * u, [4 * u, 4 * u, 2 * u, 2 * u]);
+    if (i < m.munitions) { ctx.fillStyle = coul; ctx.shadowColor = coul; ctx.shadowBlur = 6 * u; ctx.fill(); ctx.shadowBlur = 0; }
     else { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5 * u; ctx.stroke(); }
   }
-  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+  const xt = ix + maxMun * pasMun * u + 6 * u;
   ctx.textAlign = 'left';
+  ctx.font = `800 ${15 * u}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.fillStyle = '#fff';
+  const compteur = m.munitions + '/' + maxMun;
+  ctx.fillText(compteur, xt, iy + 15 * u);
+  const xl = xt + ctx.measureText(compteur).width + 8 * u;
+  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   if (v.estMoi && now < jeu.videJusqua) {
     ctx.fillStyle = Math.floor(now / 120) % 2 ? '#ff5050' : '#ffb0b0';
     ctx.font = `800 ${14 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
-    ctx.fillText('VIDE !', ix + MUNITIONS_MAX * 18 * u + 6 * u, iy + 14 * u);
+    ctx.fillText('VIDE !', xl, iy + 14 * u);
   } else {
     ctx.fillStyle = '#aab3d8';
-    ctx.fillText(v.estMoi ? 'MUNITIONS (D)' : 'MUNITIONS', ix + MUNITIONS_MAX * 18 * u + 6 * u, iy + 13 * u);
+    ctx.fillText(v.estMoi ? 'MUNITIONS (D)' : 'MUNITIONS', xl, iy + 13 * u);
   }
 
   // Vitesse
@@ -3010,7 +3771,64 @@ function choisirVehicule(type) {
   jeu.vehMoi = type;
   try { localStorage.setItem('motos-lumiere-vehicule', type); } catch (e) {}
   document.querySelectorAll('.vehicule-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.type === type));
+  majPerso();
 }
+
+// --- « Personnaliser » : couleur de la moto (retenue par le navigateur, envoyée à l'adversaire) ---
+function construirePerso() {
+  const zone = $('perso-couleurs');
+  zone.innerHTML = '';
+  for (const c of COULEURS_PERSO) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pastille-choix'; b.dataset.id = c.id; b.title = c.nom;
+    b.style.background = c.c; b.style.setProperty('--c', c.c);
+    b.setAttribute('aria-label', 'Couleur ' + c.nom);
+    b.onclick = () => {
+      jeu.couleurMoi = c.id;
+      try { localStorage.setItem('motos-lumiere-couleur', c.id); } catch (e) {}
+      majPerso();
+    };
+    zone.append(b);
+  }
+}
+function majPerso() {
+  const pseudo = $('champ-pseudo').value, special = couleurSpeciale(pseudo);
+  $('perso-couleurs').classList.toggle('cache', !!special);
+  $('perso-special').classList.toggle('cache', !special);
+  $('perso-special').textContent = special === VERT_APPU ? 'Couleur exclusive : vert' : 'Couleur exclusive : arc-en-ciel';
+  document.querySelectorAll('.pastille-choix').forEach((b) => b.classList.toggle('choisi', b.dataset.id === jeu.couleurMoi));
+  const choisie = couleurPerso(jeu.couleurMoi);
+  $('perso-nom').textContent = special ? '' : choisie ? 'Ta moto : ' + choisie.nom : 'Par défaut : cyan (orange si tu rejoins une partie)';
+  dessinerApercuPerso(performance.now());
+}
+function dessinerApercuPerso(now) {
+  const cv = $('perso-apercu'), r = window.devicePixelRatio || 1;
+  if (cv.width !== 160 * r) { cv.width = 160 * r; cv.height = 70 * r; }
+  const g = cv.getContext('2d'), type = jeu.vehMoi, special = couleurSpeciale($('champ-pseudo').value);
+  const coul = special === VERT_APPU ? VERT_APPU : special ? arcEnCiel(now) : ((couleurPerso(jeu.couleurMoi) || {}).c || COULEURS[0]);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+  g.scale(r, r);
+  // petite traînée derrière la moto
+  for (let i = 0; i < 14; i++) {
+    g.globalAlpha = 0.35 * (1 - i / 14); g.strokeStyle = special === ARC_EN_CIEL ? arcEnCiel(now, i * 22) : coul;
+    g.lineWidth = 3; g.beginPath(); g.moveTo(62 - i * 4, 35); g.lineTo(58 - i * 4, 35); g.stroke();
+  }
+  g.globalAlpha = 1;
+  const k = VEHICULES[type].rayon / RAYON_MOTO * 1.6;
+  g.translate(96, 35); g.scale(k, k);
+  g.shadowColor = coul; g.shadowBlur = 14;
+  if (special === ARC_EN_CIEL) {
+    const gr = g.createLinearGradient(-16, 0, 22, 0);
+    for (let j = 0; j <= 5; j++) gr.addColorStop(j / 5, `hsl(${Math.round(modulo(now * 0.3 + j * 60, 360))}, 100%, 60%)`);
+    g.fillStyle = gr;
+  } else g.fillStyle = coul;
+  tracerCarrosserie(g, type); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.lineWidth = 1.6 / k; g.stroke();
+  dessinerDetailsCarrosserie(g, type);
+}
+setInterval(() => {   // l'aperçu arc-en-ciel défile tant que le panneau est ouvert
+  if (!$('bloc-perso').classList.contains('cache') && estArcEnCiel($('champ-pseudo').value)) dessinerApercuPerso(performance.now());
+}, 60);
 
 function afficherMenu(message) {
   jeu.mode = 'menu';
@@ -3027,7 +3845,7 @@ function afficherSalon(estHote) {
   jeu.mode = 'salon';
   cacherEcrans();
   montrer('ecran-salon');
-  cacher('salon-message');
+  cacher('salon-message'); cacher('salon-couleur');
   $('salon-titre').textContent = estHote ? 'Partie créée' : 'Rejoindre ' + Reseau.code;
   $('salon-bloc-code').classList.toggle('cache', !estHote);
   $('salon-code').textContent = '····';
@@ -3079,6 +3897,7 @@ function majResultats() {
     const pastille = document.createElement('span');
     const coul = couleurSlot(l.slot);
     pastille.className = 'pastille'; pastille.style.background = coul; pastille.style.boxShadow = '0 0 8px ' + coul;
+    if (estArcSlot(l.slot)) pastille.style.background = 'conic-gradient(#ff3b3b, #ffd400, #39ff14, #00f0ff, #3d7dff, #c25bff, #ff3b3b)';
     const type = document.createElement('span'); type.className = 'type-vehicule'; type.textContent = VEHICULES[l.type].nom;
     tdN.append(pastille, document.createTextNode(l.nom), type);
     tdT.className = 'temps'; tdT.textContent = formaterTemps(l.temps);
@@ -3145,6 +3964,8 @@ $('champ-code').addEventListener('input', (e) => { e.target.value = e.target.val
 $('champ-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-rejoindre').click(); });
 $('champ-pseudo').addEventListener('keydown', (e) => { if (e.key === 'Enter') ($('champ-code').value.length === 4 ? $('btn-rejoindre') : $('btn-creer')).click(); });
 $('btn-solo').onclick = () => { lirePseudo(); lancerSolo(); };
+$('btn-perso').onclick = () => { $('bloc-perso').classList.toggle('cache'); majPerso(); };
+$('champ-pseudo').addEventListener('input', majPerso);
 $('btn-annuler').onclick = retourMenu;
 $('btn-quitter').onclick = (e) => { e.currentTarget.blur(); retourMenu(); };
 $('btn-copier').onclick = async () => {
@@ -3198,6 +4019,10 @@ addEventListener('resize', redimensionner);
   tailleChoisie = borne(Math.round(tailleChoisie / TAILLE_GLOBALE_PAS) * TAILLE_GLOBALE_PAS, TAILLE_GLOBALE_MIN, TAILLE_GLOBALE_MAX);
   majTours();
   construireSelecteursVehicules();
+  try { const co = localStorage.getItem('motos-lumiere-couleur'); if (couleurPerso(co)) jeu.couleurMoi = co; } catch (e) {}
+  if (couleurPerso(params.get('couleur'))) jeu.couleurMoi = params.get('couleur');
+  construirePerso();
+  majPerso();
   const curseur = $('curseur-taille');
   curseur.min = TAILLE_GLOBALE_MIN; curseur.max = TAILLE_GLOBALE_MAX; curseur.step = TAILLE_GLOBALE_PAS;
   curseur.value = tailleChoisie;
@@ -3223,7 +4048,8 @@ addEventListener('resize', redimensionner);
 
 // Accès de débogage depuis la console
 window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, VEHICULES, positionGanesh, rendu,
-  tirer: () => { jeu.demandeTir = true; } };
+  tirer: () => { jeu.demandeTir = true; }, pasSimulation, projeter, pointA, positionCrabe, PIEGES, PAS_SIMULATION,
+  demarrerSolo: (circuit, vehicule) => { circuitChoisi = circuit; jeu.vehMoi = vehicule; lancerSolo(); } };
 </script>
 </body>
 </html>

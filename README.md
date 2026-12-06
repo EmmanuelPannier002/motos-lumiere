@@ -28,22 +28,42 @@ Un seul fichier `index.html`, rien à installer, aucun compte nécessaire. Les d
 | **Néon City** | lignes droites, chicane et épingle, bords violets. Ville cyberpunk de nuit vue du ciel : gratte-ciel en perspective (antennes, héliports, climatiseurs, toits-terrasses), fenêtres qui s'allument et s'éteignent, enseignes néon clignotantes (HÔTEL, RAMEN, OUVERT 24/24, ARCADE…), rues éclairées avec lampadaires et petites voitures, quelques véhicules volants et une légère brume |
 | **Cœur** | tracé en forme de cœur : épingle serrée dans le creux du haut, grand virage arrondi en bas, bords rose néon. Un monde tout en cœurs : arbres, buissons et fleurs en cœur, étangs en cœur avec reflets et ponts, chemins, maisons au toit en cœur, nuages et ballons qui flottent, petits cœurs qui s'envolent, frise de cœurs néon le long de la piste, et une gerbe de cœurs autour de la moto à chaque passage de la ligne |
 | **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste. Avant chaque départ, Ganesh se tient au bord de la ligne et bénit les motos (son auréole brille pendant le compte à rebours), puis il part se promener dans la jungle (point doré sur la mini-carte). Le décor est identique sur les deux écrans. |
+| **Lune Rouge** | lune rocheuse rouge façon Mars : la piste file au fond de ravins (falaises en strates, ombres portées, éboulis, crevasses), avec par endroits le ciel étoilé et une planète géante. Poussière soulevée par les motos, petites chutes de cailloux, bords néon rouge-orangé qui pulsent. **Circuit à pièges** (voir plus bas) |
 
-Les décors sont purement visuels : rien n'est dessiné sur la piste, ils ne changent ni le tracé ni la physique,
+Sauf les pièges de Lune Rouge, les décors sont purement visuels : rien n'est dessiné sur la piste, ils ne changent ni le tracé ni la physique,
 et ils sont identiques sur les deux écrans (tirage fixé par circuit, animations calées sur l'horloge commune de la course).
 
 Pour ajouter un circuit : ajoute une entrée dans la liste `CIRCUITS` en haut de `index.html`
-(nom, points du tracé, largeur, ligne de départ, emplacements des boîtes de munitions).
+(nom, points du tracé, largeur, ligne de départ, emplacements des boîtes de munitions,
+et éventuellement des rochers et des crabes).
+
+### Les pièges de Lune Rouge
+
+- **Rochers** (gris, une dizaine, toujours contournables) : on les casse en fonçant dessus avec assez d'élan
+  (poids × vitesse). Le Lourd les casse facilement, le Moyen un peu au-dessus de sa vitesse de croisière (petit boost),
+  le Léger seulement en boost. Le rocher explose et la moto perd environ 60 % de sa vitesse ; sans assez d'élan,
+  il tient bon comme un mur. Un rocher cassé revient 15 s plus tard (s'il n'y a pas une moto dessus), au même moment
+  sur les deux écrans.
+- **Crabes géants** (4, carapace rouge sombre) : ils marchent de côté, en travers et le long de la piste, avec des pauses
+  et des changements de direction, toujours dans leur zone et jamais près de la ligne de départ. Il reste toujours
+  un passage d'au moins 65 px d'un côté. Leurs déplacements sont calculés à partir de l'horloge de la course :
+  ils sont exactement au même endroit sur les deux écrans. Les percuter fait rebondir la moto et lui fait perdre
+  environ 70 % de sa vitesse (le crabe lève les pinces, mais ne bouge pas).
+- Rochers et crabes arrêtent les projectiles. Sur la mini-carte : rochers en gris, crabes en rouge.
+- Tous leurs réglages sont regroupés dans la constante `PIEGES` en haut du script.
 
 ## Véhicules
 
 Chaque joueur choisit le sien (dans le menu, ou sur l'écran de fin avant de rejouer) :
 
-| Véhicule | Taille | Poids | Accélération | Vitesse de pointe | Maniabilité |
-|---|---|---|---|---|---|
-| **Léger** | petite (−15 %) | faible | élevée | un peu plus basse | très bonne |
-| **Moyen** | la moto d'origine +10 % | moyen | moyenne | moyenne | moyenne |
-| **Lourd** | grande (+25 %) | élevé | faible | un peu plus haute | plus faible |
+| Véhicule | Taille | Poids | Accélération | Vitesse de pointe | Maniabilité | Munitions par boîte | Munitions max |
+|---|---|---|---|---|---|---|---|
+| **Léger** | petite (−15 %) | faible | élevée | un peu plus basse que le Moyen | très bonne | 1 | 4 |
+| **Moyen** | la moto d'origine +10 % | moyen | moyenne | moyenne | bonne | 2 | 6 |
+| **Lourd** | grande (+25 %) | élevé | faible | un peu plus haute | presque celle du Moyen | 4 | 10 |
+
+- Les trois sont équilibrés : sur un tour seul (sans adversaire ni tir), leurs temps restent à moins de 3 % d'écart
+  sur chaque circuit. Le Léger gagne dans les virages et les relances, le Lourd en ligne droite.
 
 - La taille compte pour le dessin **et** les collisions (murs, autre moto, projectiles) : un Lourd est plus facile à toucher.
 - Dans les chocs, c'est la quantité de mouvement (poids × vitesse) qui compte : un Lourd lancé éjecte un Léger,
@@ -64,12 +84,22 @@ Chaque joueur choisit le sien (dans le menu, ou sur l'écran de fin avant de rej
 | Échap | quitter la partie |
 
 - Les murs ralentissent (d'autant plus qu'on va vite). Les motos se percutent : celle qui va le plus vite pousse l'autre.
-- **Boîtes de munitions** (jaunes) : passer dessus donne 2 munitions, 4 au maximum. Une boîte prise réapparaît 8 secondes plus tard.
+- **Boîtes de munitions** (jaunes) : passer dessus donne des munitions selon le véhicule
+  (Léger 1, max 4 · Moyen 2, max 6 · Lourd 4, max 10), seulement ce qui manque pour atteindre le maximum. Une boîte prise réapparaît 8 secondes plus tard.
 - **Tours** : un tour ne compte que si on fait vraiment le tour du circuit (couper ou faire des allers-retours
   sur la ligne ne sert à rien). Un message « Tour 3/5 » puis « Dernier tour ! » s'affiche au passage de la ligne.
 - **Tir** (touche D) : le projectile part droit devant. S'il touche l'adversaire, boum : sa vitesse est divisée par deux pendant 1,5 s,
   puis il est immunisé 2 s (sa moto clignote).
-- Petit secret : le pseudo **Appu** roule en vert néon.
+
+## Couleurs
+
+- **🎨 Personnaliser** (dans le menu) : 8 couleurs néon au choix (cyan, orange, rouge, rose, violet, bleu, jaune, blanc),
+  avec un aperçu de ton véhicule. La couleur s'applique à la moto, à la traînée, aux projectiles, au HUD et à la mini-carte.
+  Elle est envoyée à l'adversaire et retenue par le navigateur.
+- Si les deux joueurs ont la même couleur, celui qui rejoint en reçoit automatiquement une autre pour la course
+  (un petit message l'indique dans le salon).
+- Couleurs exclusives : le pseudo **Appu** roule en vert néon (le vert n'est disponible pour personne d'autre),
+  le pseudo **PD** roule en arc-en-ciel (moto, traînée, projectiles et pastille qui changent de couleur en continu).
 
 ## Réglages et dépannage
 
