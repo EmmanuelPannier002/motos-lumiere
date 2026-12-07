@@ -120,6 +120,45 @@
   .attente::after { content: ""; animation: points 1.4s steps(4) infinite; }
   @keyframes points { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
 
+
+  /* Écrans de navigation (accueil, solo, multijoueur, salon, Personnaliser) */
+  .carte.large { max-width: 580px; }
+  button.gros { padding: 16px; font-size: 19px; letter-spacing: 1px; margin-top: 14px; }
+  button.gros small { display: block; font-size: 12px; font-weight: 500; opacity: 0.8; letter-spacing: 0; }
+  button.violet { background: #a96bff; border-color: #a96bff; color: #12001f; box-shadow: 0 0 16px rgba(169, 107, 255, 0.4); }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .ma-moto { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 10px 12px;
+    border: 1px solid #2b3360; border-radius: 10px; background: #070a18; }
+  .ma-moto canvas { flex: none; }
+  .ma-moto-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .ma-moto-titre { font-size: 12px; color: var(--gris); }
+  .ma-moto-desc { font-size: 15px; font-weight: 700; }
+  .ma-moto button { width: auto; margin: 0; padding: 9px 12px; font-size: 14px; flex: none; }
+  .apercu-moto { display: block; }
+  .apercu-moto.grand { margin: 0 auto 4px; }
+  details.discret { opacity: 0.7; font-size: 12px; }
+  .carac { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: center; margin-top: 10px;
+    font-size: 12px; color: var(--gris); }
+  .carac .barre { height: 7px; border-radius: 4px; background: #1a2044; overflow: hidden; }
+  .carac .barre i { display: block; height: 100%; border-radius: 4px; background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+  .carac .texte { color: var(--texte); font-size: 12px; }
+  .bloc-code { display: flex; align-items: center; gap: 14px; padding: 10px 12px; border: 1px solid rgba(0, 240, 255, 0.35);
+    border-radius: 10px; background: rgba(0, 240, 255, 0.05); }
+  .bloc-code .code-geant { font-size: 40px; letter-spacing: 10px; margin: 0; }
+  .aide-code { font-size: 11px; color: var(--gris); }
+  .bloc-lien { flex: 1; min-width: 0; }
+  .bloc-lien button { margin-top: 8px; }
+  .ligne-tours { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+  .ligne-tours .etiquette { font-size: 13px; color: var(--gris); }
+  .ma-ligne-salon { display: flex; align-items: flex-end; gap: 10px; margin-top: 4px; }
+  .ma-ligne-salon .champ-salon { flex: 1; min-width: 0; }
+  .ma-ligne-salon button { width: auto; flex: none; margin: 0; padding: 11px 12px; font-size: 14px; }
+  .circuit-carte:disabled { opacity: 0.45; }
+  .circuit-carte.choisi:disabled { opacity: 1; }
+  .joueurs-salon canvas { flex: none; }
+  #panneau-perso { background: rgba(2, 3, 8, 0.8); overflow: auto; z-index: 10; }
+  #panneau-perso .carte { margin: auto 0; }
+
   /* Fenêtres modales par-dessus le jeu */
   .modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
     padding: 16px; background: rgba(2, 3, 8, 0.55); }
@@ -141,7 +180,7 @@
 <canvas id="jeu"></canvas>
 <button id="btn-quitter" class="cache" title="Échap">✕ Quitter</button>
 
-<!-- ======================= ÉCRAN : MENU ======================= -->
+<!-- ======================= ÉCRAN : ACCUEIL ======================= -->
 <div id="ecran-menu" class="ecran">
   <div class="carte">
     <h1>MOTOS <span>LUMIÈRE</span></h1>
@@ -152,104 +191,155 @@
     <label for="champ-pseudo">Ton pseudo</label>
     <input id="champ-pseudo" type="text" maxlength="14" placeholder="Pilote" autocomplete="off">
 
-    <label>Circuit <span class="aide">(en multijoueur, c'est le créateur de la partie qui choisit)</span></label>
-    <div id="choix-circuit" class="circuits"></div>
-
-    <label>Nombre de tours <span class="aide">(en multijoueur, choisi par le créateur de la partie)</span></label>
-    <div class="compteur">
-      <button type="button" id="btn-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
-      <span class="valeur" id="val-tours">1 tour</span>
-      <button type="button" id="btn-tours-plus" class="secondaire" aria-label="Un tour de plus">+</button>
+    <div class="ma-moto">
+      <canvas id="accueil-apercu" class="apercu-moto" data-l="150" data-h="64"></canvas>
+      <div class="ma-moto-texte">
+        <span class="ma-moto-titre">Ta moto</span>
+        <span id="accueil-moto-desc" class="ma-moto-desc"></span>
+      </div>
+      <button type="button" class="secondaire btn-personnaliser">🎨 Personnaliser</button>
     </div>
 
-    <label>Ton véhicule <span class="aide">(chacun choisit le sien)</span></label>
-    <div id="choix-vehicule" class="vehicules"></div>
-
-    <button type="button" id="btn-perso" class="secondaire">🎨 Personnaliser</button>
-    <div id="bloc-perso" class="perso cache">
-      <canvas id="perso-apercu" width="160" height="70" style="width:160px;height:70px"></canvas>
-      <div id="perso-couleurs" class="pastilles"></div>
-      <p id="perso-special" class="perso-special cache"></p>
-      <div id="perso-nom" class="perso-nom"></div>
-    </div>
-
-    <p class="titre-section">Multijoueur <span class="aide">(2 à 4 joueurs)</span></p>
-    <button id="btn-creer" style="margin-top:6px">Créer une partie</button>
-
-    <p class="ou">— ou rejoindre avec un code —</p>
-    <div class="ligne" style="margin-top:8px">
-      <input id="champ-code" type="text" maxlength="4" placeholder="ABCD" autocomplete="off">
-      <button id="btn-rejoindre" class="orange">Rejoindre</button>
-    </div>
-
-    <p class="titre-section">Solo <span class="aide">(1 joueur)</span></p>
-    <button id="btn-solo" class="secondaire" style="margin-top:6px">Entraînement solo</button>
+    <button id="btn-invitation" class="gros orange cache">Rejoindre la partie</button>
+    <button id="btn-solo" class="gros">Jouer solo</button>
+    <button id="btn-multi" class="gros violet">Multijoueur <small>2 à 4 joueurs</small></button>
 
     <div id="menu-message" class="message cache"></div>
 
     <details>
-      <summary>Commandes et options</summary>
+      <summary>Commandes</summary>
       <ul>
-        <li><kbd>←</kbd> <kbd>→</kbd> tourner</li>
-        <li><kbd>↑</kbd> accélérer, <kbd>↓</kbd> freiner</li>
+        <li><kbd>←</kbd> <kbd>→</kbd> tourner, <kbd>↑</kbd> accélérer, <kbd>↓</kbd> freiner</li>
         <li><kbd>Espace</kbd> boost (jauge qui se recharge)</li>
         <li><kbd>D</kbd> tirer (munitions dans les boîtes jaunes : Léger 1 par boîte, 4 max · Moyen 2, 6 max · Lourd 4, 10 max)</li>
-        <li><kbd>Échap</kbd> quitter la partie</li>
+        <li><kbd>Échap</kbd> quitter la course, ou revenir à l'écran précédent ; <kbd>Entrée</kbd> valider</li>
         <li>Course de 1 à 9 tours : le meilleur temps total gagne. Un tir réussi divise la vitesse de l'adversaire touché par deux pendant 1,5 s.</li>
-        <li><b>Multijoueur (2 à 4)</b> : crée une partie et envoie le lien ou le code. Dans le salon, chacun choisit son véhicule
+        <li><b>Multijoueur (2 à 4)</b> : crée une partie et envoie le lien ou le code. Dans le salon, chacun personnalise sa moto
           puis clique sur <b>Prêt</b> ; le créateur choisit circuit et tours, puis <b>Lance la course</b>. Après l'arrivée du premier,
           les autres ont 30 s pour finir (sinon « Non classé »).</li>
         <li>Véhicules : <b>Léger</b> (petit, nerveux, très maniable, un peu moins rapide, se fait bousculer), <b>Moyen</b> (équilibré),
           <b>Lourd</b> (grand, lent à démarrer, un peu plus rapide, pousse fort, mais plus facile à toucher)</li>
         <li><b>Lune Rouge</b> : fonce dans les rochers pour les briser (un Lourd y arrive facilement, un Moyen lancé aussi,
           un Léger seulement en boost), sinon ils t'arrêtent net. Évite les crabes géants : ils te renvoient en arrière.</li>
-        <li><b>🎨 Personnaliser</b> : choisis la couleur de ta moto (traînée et tirs compris).</li>
       </ul>
-      <label class="case"><input id="chk-latence" type="checkbox"> Debug : simuler 300 ms de latence réseau</label>
     </details>
 
-    <details id="reglages-test">
+    <details id="reglages-test" class="discret">
       <summary>Réglages test</summary>
       <label for="curseur-taille">Taille des motos : <b id="val-taille">100 %</b>
         <span class="aide">(tous les véhicules ; en multijoueur, la valeur du créateur s'applique à tous)</span></label>
       <input id="curseur-taille" type="range" min="80" max="150" step="5" value="100">
+      <label class="case"><input id="chk-latence" type="checkbox"> Debug : simuler 300 ms de latence réseau</label>
     </details>
+  </div>
+</div>
+
+<!-- ======================= ÉCRAN : JOUER SOLO ======================= -->
+<div id="ecran-solo" class="ecran cache">
+  <div class="carte large">
+    <h2>Jouer solo</h2>
+    <label>Circuit</label>
+    <div id="choix-circuit" class="circuits"></div>
+    <label>Nombre de tours</label>
+    <div class="compteur">
+      <button type="button" id="btn-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
+      <span class="valeur" id="val-tours">1 tour</span>
+      <button type="button" id="btn-tours-plus" class="secondaire" aria-label="Un tour de plus">+</button>
+    </div>
+    <div class="ma-moto">
+      <canvas id="solo-apercu" class="apercu-moto" data-l="150" data-h="64"></canvas>
+      <div class="ma-moto-texte">
+        <span class="ma-moto-titre">Ta moto</span>
+        <span id="solo-moto-desc" class="ma-moto-desc"></span>
+      </div>
+      <button type="button" class="secondaire btn-personnaliser">🎨 Personnaliser</button>
+    </div>
+    <button id="btn-partir" class="gros">Partir 🏁</button>
+    <button id="btn-retour-solo" class="secondaire">← Retour</button>
+  </div>
+</div>
+
+<!-- ======================= ÉCRAN : MULTIJOUEUR (créer / rejoindre) ======================= -->
+<div id="ecran-multi" class="ecran cache">
+  <div class="carte">
+    <h2>Multijoueur</h2>
+    <p class="sous-titre">De 2 à 4 joueurs, chacun sur son ordinateur</p>
+    <div id="multi-choix">
+      <button id="btn-creer" class="gros">Créer une partie</button>
+      <button id="btn-vers-rejoindre" class="gros orange">Rejoindre une partie</button>
+    </div>
+    <div id="multi-rejoindre" class="cache">
+      <label for="champ-code">Code de la partie (4 lettres)</label>
+      <div class="ligne">
+        <input id="champ-code" type="text" maxlength="4" placeholder="ABCD" autocomplete="off">
+        <button id="btn-rejoindre" class="orange">Rejoindre</button>
+      </div>
+    </div>
+    <div id="multi-message" class="message cache"></div>
+    <button id="btn-retour-multi" class="secondaire">← Retour</button>
   </div>
 </div>
 
 <!-- ======================= ÉCRAN : SALON D'ATTENTE (créateur / invités) ======================= -->
 <div id="ecran-salon" class="ecran cache">
-  <div class="carte">
-    <h2 id="salon-titre">Partie créée</h2>
-    <div id="salon-bloc-code">
-      <p class="sous-titre" style="margin-bottom:0">Code à donner aux autres joueurs (jusqu'à 3) :</p>
-      <div class="code-geant" id="salon-code">····</div>
-      <input id="salon-lien" class="lien" type="text" readonly>
-      <button id="btn-copier">Copier le lien</button>
+  <div class="carte large">
+    <h2 id="salon-titre">Salon d'attente</h2>
+    <div id="salon-bloc-code" class="bloc-code">
+      <div>
+        <span class="aide-code">Code de la partie</span>
+        <div class="code-geant" id="salon-code">····</div>
+      </div>
+      <div class="bloc-lien">
+        <input id="salon-lien" class="lien" type="text" readonly aria-label="Lien d'invitation">
+        <button id="btn-copier">Copier le lien</button>
+      </div>
     </div>
-    <div id="salon-reglages" class="cache">
-      <label for="salon-choix-circuit">Circuit et nombre de tours</label>
-      <div class="ligne-reglages">
-        <select id="salon-choix-circuit"></select>
-        <div class="compteur">
-          <button type="button" id="salon-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
-          <span class="valeur" id="salon-val-tours">1 tour</span>
-          <button type="button" id="salon-tours-plus" class="secondaire" aria-label="Un tour de plus">+</button>
-        </div>
+
+    <label>Circuit <span class="aide" id="salon-aide-circuit"></span></label>
+    <div id="salon-circuits" class="circuits"></div>
+    <div class="ligne-tours">
+      <span class="etiquette">Nombre de tours</span>
+      <div class="compteur">
+        <button type="button" id="salon-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
+        <span class="valeur" id="salon-val-tours">1 tour</span>
+        <button type="button" id="salon-tours-plus" class="secondaire" aria-label="Un tour de plus">+</button>
       </div>
     </div>
     <p class="circuit-info" id="salon-circuit"></p>
+
     <label>Joueurs</label>
     <ul id="salon-joueurs" class="joueurs-salon"></ul>
     <div id="salon-couleur" class="message info cache"></div>
-    <label>Ton véhicule</label>
-    <div id="salon-vehicule" class="vehicules"></div>
-    <p class="salon-details" id="salon-details"></p>
+
+    <div class="ma-ligne-salon">
+      <div class="champ-salon">
+        <label for="salon-pseudo">Ton pseudo</label>
+        <input id="salon-pseudo" type="text" maxlength="14" placeholder="Pilote" autocomplete="off">
+      </div>
+      <button type="button" class="secondaire btn-personnaliser">🎨 Personnaliser ma moto</button>
+    </div>
+
     <p class="attente" id="salon-statut">Connexion au serveur</p>
     <div id="salon-message" class="message info cache"></div>
-    <button id="btn-pret" class="cache">Je suis prêt(e)</button>
-    <button id="btn-lancer" class="cache" disabled>Lancer la course</button>
+    <button id="btn-pret" class="gros cache">Je suis prêt(e)</button>
+    <button id="btn-lancer" class="gros cache" disabled>Lancer la course</button>
     <button id="btn-annuler" class="secondaire">Quitter le salon</button>
+  </div>
+</div>
+
+<!-- ======================= PANNEAU : PERSONNALISER (accueil, solo, salon) ======================= -->
+<div id="panneau-perso" class="modal cache" role="dialog" aria-labelledby="perso-titre">
+  <div class="carte">
+    <h2 id="perso-titre">Personnaliser</h2>
+    <canvas id="perso-apercu" class="apercu-moto grand" data-l="240" data-h="96"></canvas>
+    <label>Véhicule</label>
+    <div id="perso-vehicules" class="vehicules"></div>
+    <div id="perso-carac" class="carac"></div>
+    <label>Couleur</label>
+    <div id="perso-couleurs" class="pastilles"></div>
+    <p id="perso-special" class="perso-special cache"></p>
+    <div id="perso-nom" class="perso-nom"></div>
+    <button id="btn-perso-ok" class="gros">OK</button>
   </div>
 </div>
 
@@ -2815,7 +2905,9 @@ function creerPartie() {
   Reseau.code = genererCode();
   jeu.slotMoi = 0;
   jeu.compteurArrivees = 0;
+  jeu.compteurChoix = 0;
   jeu.joueurs = [nouveauJoueur(0, jeu.nomMoi, jeu.vehMoi, jeu.couleurMoi, ++jeu.compteurArrivees), null, null, null];
+  jeu.joueurs[0].choix = ++jeu.compteurChoix;
   jeu.joueurs[0].pret = true;                 // le créateur est prêt : c'est lui qui lance
   attribuerCouleurs();
   const peer = new Peer(PREFIXE_PEER + Reseau.code, optionsPeer());
@@ -2825,6 +2917,7 @@ function creerPartie() {
     $('salon-code').textContent = Reseau.code;
     $('salon-lien').value = lienPartie(Reseau.code);
     majSalon("En attente des autres joueurs (jusqu'à 3)");
+    majSalonUI();
     demarrerMinuteurReseau();
   });
   peer.on('connection', (c) => brancherConnexion(c, false));
@@ -2864,8 +2957,10 @@ function erreurReseau(e) {
     'browser-incompatible': "Ton navigateur ne gère pas WebRTC. Essaie Chrome, Firefox ou Edge.",
     'delai': "La connexion directe n'a pas pu s'établir (réseau trop restrictif ?). Réessaie, ou ajoute un serveur TURN.",
   };
+  const etaitInvite = !Reseau.estHote;
   quitterReseau();
-  afficherMenu(messages[e && e.type] || "Erreur réseau : " + ((e && e.type) || 'inconnue'));
+  const texte = messages[e && e.type] || "Erreur réseau : " + ((e && e.type) || 'inconnue');
+  if (etaitInvite) afficherMulti('rejoindre', texte); else afficherMenu(texte);
 }
 
 function quitterReseau() {
@@ -2907,6 +3002,7 @@ const jeu = {
   grille: [],            // slots dans l'ordre de la grille de départ (ordre d'arrivée dans le salon)
   slotMoi: 0, nomMoi: 'Pilote',
   compteurArrivees: 0,   // hôte : ordre d'arrivée dans le salon
+  compteurChoix: 0,      // hôte : date (compteur) du dernier choix de couleur ou de pseudo exclusif de chacun
   pretMoi: false,        // invité : « Prêt » coché dans le salon
   courseEnCours: false,  // hôte : une course est lancée (on refuse les nouveaux)
   idCourse: 0, departA: 0, monTemps: null,
@@ -2928,10 +3024,12 @@ const jeu = {
 const nettoyerNom = (n) => String(n || 'Pilote').trim().slice(0, 14) || 'Pilote';
 function nouveauJoueur(slot, nom, v, co, ordre) {
   return { slot, nom: nettoyerNom(nom), veh: VEHICULES[v] ? v : VEHICULE_DEFAUT, co: couleurPerso(co) ? co : '',
-    pret: false, ordre, rtt: null, couleur: COULEURS[slot], change: false,
+    pret: false, ordre, choix: ordre, rtt: null, couleur: COULEURS[slot], change: false,
     moto: null, etat: null, dernierSeq: -1, etatAFaireSuivre: null, temps: null, mt: null };
 }
-const nomSlot = (slot) => slot === jeu.slotMoi ? jeu.nomMoi : ((jeu.joueurs[slot] || {}).nom || 'Pilote');
+// En multijoueur, les pseudos sont ceux figés au lancement (identiques chez tous) ; en solo, le mien
+const nomSlot = (slot) => jeu.mode !== 'solo' && jeu.joueurs[slot] ? jeu.joueurs[slot].nom
+  : slot === jeu.slotMoi ? jeu.nomMoi : 'Pilote';
 const joueursPresents = () => jeu.joueurs.filter(Boolean).sort((a, b) => a.ordre - b.ordre);
 
 // Listes de motos de la course (recalculées au départ et quand quelqu'un s'en va)
@@ -2957,7 +3055,8 @@ function afficherAvis(texte) {
 // --- Couleurs des joueurs ---
 // Pseudo « Appu » : vert néon (exclusif). Pseudo « PD » : arc-en-ciel. Sinon : la couleur choisie
 // dans « Personnaliser », ou la couleur par défaut de sa place d'arrivée (cyan, orange, rose, violet).
-// Couleurs en double : ceux arrivés en dernier reçoivent une autre couleur libre. Calculé par l'hôte.
+// Couleurs en double : celui qui a pris la couleur (ou le pseudo exclusif) en dernier reçoit une autre couleur
+// libre, avec un petit message. Calculé par l'hôte, en direct à chaque changement dans le salon.
 const pseudoNormalise = (nom) => String(nom || '').trim().toLowerCase();
 const estAppu = (nom) => pseudoNormalise(nom) === PSEUDO_VERT;
 const estArcEnCiel = (nom) => pseudoNormalise(nom) === PSEUDO_ARC;
@@ -2969,10 +3068,11 @@ const couleurValide = (c) => c === VERT_APPU || c === ARC_EN_CIEL || COULEURS.in
 
 function attribuerCouleurs() {
   const prises = new Set(), reserve = [...COULEURS, ...COULEURS_PERSO.map((c) => c.c)];
-  joueursPresents().forEach((j, rang) => {
-    const speciale = couleurSpeciale(j.nom), perso = (couleurPerso(j.co) || {}).c;
+  const presents = joueursPresents(), rangs = new Map(presents.map((j, i) => [j, i]));
+  [...presents].sort((a, b) => (a.choix ?? a.ordre) - (b.choix ?? b.ordre)).forEach((j) => {
+    const rang = rangs.get(j), speciale = couleurSpeciale(j.nom), perso = (couleurPerso(j.co) || {}).c;
     const parDefaut = COULEURS[rang % COULEURS.length];
-    let c = speciale && !prises.has(speciale) ? speciale : (perso || parDefaut);   // skin exclusif : le premier arrivé le garde
+    let c = speciale && !prises.has(speciale) ? speciale : (perso || parDefaut);   // skin exclusif : le premier qui l'a pris le garde
     if (prises.has(c)) c = reserve.find((x) => !prises.has(x));
     j.couleur = c;
     j.change = !!(speciale || perso) && c !== (speciale || perso);   // il avait choisi, il a autre chose
@@ -3040,15 +3140,31 @@ function appliquerSalon(m) {
   if (jeu.mode === 'salon') majSalonUI();
 }
 
-// Mes choix (véhicule, couleur, prêt) : l'hôte les applique, un invité les envoie à l'hôte
+// Hôte : applique les choix d'un joueur (véhicule, couleur, pseudo, prêt). Prendre une couleur ou un pseudo
+// exclusif date le choix : en cas de doublon, c'est le plus récent qui reçoit une autre couleur.
+function appliquerChoix(j, d) {
+  if (VEHICULES[d.v]) j.veh = d.v;
+  if (d.co !== undefined) {
+    const co = couleurPerso(d.co) ? d.co : '';
+    if (co !== j.co) { j.co = co; j.choix = ++jeu.compteurChoix; }
+  }
+  if (d.nom !== undefined) {
+    const nom = nettoyerNom(d.nom), avant = couleurSpeciale(j.nom), apres = couleurSpeciale(nom);
+    j.nom = nom;
+    if (apres && apres !== avant) j.choix = ++jeu.compteurChoix;
+  }
+  if (d.pret !== undefined) j.pret = !!d.pret;
+}
+
+// Mes choix (véhicule, couleur, pseudo, prêt) : l'hôte les applique et les diffuse, un invité les envoie à l'hôte
 function envoyerMesChoix() {
-  const j = jeu.joueurs[jeu.slotMoi];
+  const j = jeu.joueurs[jeu.slotMoi], choix = { v: jeu.vehMoi, co: jeu.couleurMoi, nom: jeu.nomMoi };
   if (Reseau.estHote) {
-    if (j) { j.veh = jeu.vehMoi; j.co = jeu.couleurMoi; j.nom = jeu.nomMoi; }
+    if (j) appliquerChoix(j, choix);
     diffuserSalon();
   } else if (Reseau.liens.size && jeu.slotMoi > 0) {
-    if (j) { j.veh = jeu.vehMoi; j.pret = jeu.pretMoi; }
-    envoyerA(0, 'joueur', { v: jeu.vehMoi, co: jeu.couleurMoi, pret: jeu.pretMoi ? 1 : 0 });
+    if (j) { j.veh = jeu.vehMoi; j.nom = jeu.nomMoi; j.pret = jeu.pretMoi; }
+    envoyerA(0, 'joueur', { ...choix, pret: jeu.pretMoi ? 1 : 0 });
     if (jeu.mode === 'salon') majSalonUI();
   }
 }
@@ -3086,6 +3202,7 @@ function lancerCourseHote() {
   jeu.courseEnCours = true;
   for (const j of jeu.joueurs) if (j && j.slot !== 0) j.pret = false;
   attribuerCouleurs();
+  // Véhicules, couleurs et pseudos figés pour la course : envoyés une dernière fois à tous avec le départ
   diffuser('depart', { at, r, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle, grille, joueurs: listeSalon() });
   demarrerCourseMulti(at, r, grille);
 }
@@ -3095,7 +3212,7 @@ function demarrerCourseMulti(departA, r, grille) {
   jeu.grille = (grille || []).filter((s) => jeu.joueurs[s]);
   jeu.grille.forEach((s, place) => {
     const j = jeu.joueurs[s];
-    j.moto = nouvelleMoto(s, s === jeu.slotMoi ? jeu.vehMoi : j.veh, place);
+    j.moto = nouvelleMoto(s, j.veh, place);      // véhicule figé au lancement (liste envoyée par l'hôte)
     Object.assign(j, { etat: null, dernierSeq: -1, etatAFaireSuivre: null, temps: null, mt: null });
   });
   const moi = jeu.joueurs[jeu.slotMoi];
@@ -3131,7 +3248,8 @@ function lancerCourseLocale(departA, idCourse) {
   jeu.departA = departA;
   jeu.phase = 'compte';
   jeu.monTemps = null; jeu.termine = false; jeu.finDelai = null; jeu.classementFinal = null;
-  for (const m of jeu.motos) appliquerVehicule(m, m === jeu.moi ? jeu.vehMoi : jeu.joueurs[m.slot].veh);
+  // Solo : mon choix (modifiable sur l'écran de fin) ; multijoueur : véhicules figés au lancement, identiques chez tous
+  for (const m of jeu.motos) appliquerVehicule(m, jeu.mode === 'solo' ? jeu.vehMoi : jeu.joueurs[m.slot].veh);
   jeu.boites = Circuit.boites.map((b) => ({ x: b.x, y: b.y, prise: null }));
   jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.coeursFx = []; jeu.avis = [];
   jeu.demandeTir = false;
@@ -3302,6 +3420,7 @@ surMessage('hello', (m, now, lien) => {          // hôte : un joueur demande à
   lien.slot = slot;
   Reseau.liens.set(slot, lien);
   jeu.joueurs[slot] = nouveauJoueur(slot, m.nom, m.v, m.co, ++jeu.compteurArrivees);
+  jeu.joueurs[slot].choix = ++jeu.compteurChoix;
   envoyerFiableSurLien(lien, { t: 'bienvenue', de: 0, pour: slot, slot });
   afficherAvis(jeu.joueurs[slot].nom + ' a rejoint le salon');
   diffuserSalon();
@@ -3315,18 +3434,22 @@ surMessage('bienvenue', (m) => {
 surMessage('refus', (m) => {                       // invité : partie complète ou course en cours
   if (Reseau.estHote) return;
   quitterReseau();
-  afficherMenu(m.raison === 'course'
+  afficherMulti('rejoindre', m.raison === 'course'
     ? 'Course en cours, attends la fin : clique à nouveau sur « Rejoindre » dans un moment pour entrer au salon de la course suivante.'
     : 'Cette partie est déjà complète (4 joueurs).');
 });
-surMessage('salon', (m) => { if (!Reseau.estHote) appliquerSalon(m); });
-surMessage('joueur', (m) => {                      // hôte : un invité change de véhicule, de couleur, ou se dit prêt
-  if (!Reseau.estHote) return;
+surMessage('salon', (m) => {
+  if (Reseau.estHote) return;
+  appliquerSalon(m);
+  // Ma ligne du salon : mes derniers choix, même si l'hôte ne les a pas encore reçus (le départ, lui, fait foi)
+  const j = jeu.joueurs[jeu.slotMoi];
+  if (jeu.mode === 'salon' && j) { Object.assign(j, { veh: jeu.vehMoi, nom: jeu.nomMoi, pret: jeu.pretMoi }); majSalonUI(); }
+});
+surMessage('joueur', (m) => {   // hôte : un invité change de véhicule, de couleur, de pseudo, ou se dit prêt
+  if (!Reseau.estHote || jeu.courseEnCours) return;   // course lancée : les choix sont figés
   const j = jeu.joueurs[m.de];
   if (!j) return;
-  if (VEHICULES[m.v]) j.veh = m.v;
-  if (m.co !== undefined) j.co = couleurPerso(m.co) ? m.co : '';
-  if (m.pret !== undefined) j.pret = !!m.pret;
+  appliquerChoix(j, m);
   diffuserSalon();
 });
 surMessage('pings', (m) => {
@@ -4066,7 +4189,7 @@ function dessinerPing(W, H) {
 const $ = (id) => document.getElementById(id);
 const montrer = (id) => $(id).classList.remove('cache');
 const cacher = (id) => $(id).classList.add('cache');
-function cacherEcrans() { ['ecran-menu', 'ecran-salon', 'ecran-resultats', 'ecran-alerte'].forEach(cacher); }
+function cacherEcrans() { ['ecran-menu', 'ecran-solo', 'ecran-multi', 'ecran-salon', 'ecran-resultats', 'ecran-alerte', 'panneau-perso'].forEach(cacher); }
 
 const params = new URLSearchParams(location.search);
 let circuitChoisi = CIRCUITS[0].id;   // choix du menu (utilisé en solo et quand on crée une partie)
@@ -4076,9 +4199,7 @@ let tailleChoisie = 100;               // réglage test « Taille des motos » (
 function lienPartie(code) { return location.origin + location.pathname + '?partie=' + code; }
 
 function lirePseudo() {
-  const p = $('champ-pseudo').value.trim().slice(0, 14) || 'Pilote';
-  try { localStorage.setItem('motos-lumiere-pseudo', p); } catch (e) {}
-  jeu.nomMoi = p;
+  const p = fixerPseudo($('champ-pseudo').value);
   // Réglages de la course : ceux du menu (en multijoueur, l'invité recevra ceux du créateur)
   jeu.nbTours = toursChoisis;
   jeu.echelle = tailleChoisie / 100;
@@ -4086,15 +4207,15 @@ function lirePseudo() {
   return p;
 }
 
-// Sélecteur de circuit avec un aperçu du tracé
-function construireSelecteurCircuits() {
-  const zone = $('choix-circuit');
+// Sélecteur de circuit avec un aperçu du tracé (écran solo et salon : même composant)
+function construireSelecteurCircuits(idZone, surChoix) {
+  const zone = $(idZone);
   zone.innerHTML = '';
   for (const def of CIRCUITS) {
     const c = CIRCUITS_PRETS[def.id];
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'circuit-carte' + (def.id === circuitChoisi ? ' choisi' : '');
+    btn.className = 'circuit-carte';
     btn.dataset.id = def.id;
     const cv = document.createElement('canvas');
     const r = window.devicePixelRatio || 1;
@@ -4104,18 +4225,26 @@ function construireSelecteurCircuits() {
     nom.className = 'nom'; nom.textContent = def.nom;
     btn.append(cv, nom);
     if (def.sousTitre) { const st = document.createElement('small'); st.textContent = def.sousTitre; btn.append(st); }
-    btn.onclick = () => {
-      circuitChoisi = def.id;
-      try { localStorage.setItem('motos-lumiere-circuit', def.id); } catch (e) {}
-      zone.querySelectorAll('.circuit-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.id === def.id));
-    };
+    btn.onclick = () => surChoix(def.id);
     zone.append(btn);
   }
+}
+// Met en évidence le circuit choisi ; actif = false : simple affichage (invités du salon)
+function marquerCircuit(idZone, id, actif = true) {
+  $(idZone).querySelectorAll('.circuit-carte').forEach((b) => {
+    b.classList.toggle('choisi', b.dataset.id === id);
+    b.disabled = !actif;
+  });
+}
+function choisirCircuitSolo(id) {
+  circuitChoisi = id;
+  try { localStorage.setItem('motos-lumiere-circuit', id); } catch (e) {}
+  marquerCircuit('choix-circuit', id);
 }
 
 const texteTours = (n) => n + (n > 1 ? ' tours' : ' tour');
 
-// Nombre de tours (− / +)
+// Nombre de tours (− / +) de l'écran solo
 function majTours() {
   $('val-tours').textContent = texteTours(toursChoisis);
   $('btn-tours-moins').disabled = toursChoisis <= TOURS_MIN;
@@ -4123,9 +4252,9 @@ function majTours() {
   try { localStorage.setItem('motos-lumiere-tours', String(toursChoisis)); } catch (e) {}
 }
 
-// Sélecteurs de véhicule (menu et écran de fin), avec un petit dessin de chaque carrosserie
+// Sélecteurs de véhicule (panneau Personnaliser et écran de fin), avec un petit dessin de chaque carrosserie
 function construireSelecteursVehicules() {
-  for (const idZone of ['choix-vehicule', 'res-vehicule', 'salon-vehicule']) {
+  for (const idZone of ['perso-vehicules', 'res-vehicule']) {
     const zone = $(idZone);
     zone.innerHTML = '';
     for (const type of Object.keys(VEHICULES)) {
@@ -4149,8 +4278,9 @@ function construireSelecteursVehicules() {
     }
   }
 }
+// Changer de moto est possible dans le salon jusqu'au lancement, même après « Prêt » (le statut est conservé)
 function choisirVehicule(type) {
-  if (!VEHICULES[type] || (jeu.mode === 'salon' && jeu.pretMoi)) return;   // « Prêt » : choix figé
+  if (!VEHICULES[type]) return;
   jeu.vehMoi = type;
   try { localStorage.setItem('motos-lumiere-vehicule', type); } catch (e) {}
   document.querySelectorAll('.vehicule-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.type === type));
@@ -4158,7 +4288,79 @@ function choisirVehicule(type) {
   if (jeu.mode === 'salon') envoyerMesChoix();
 }
 
-// --- « Personnaliser » : couleur de la moto (retenue par le navigateur, envoyée à l'adversaire) ---
+// --- Pseudo : un seul pseudo, saisi à l'accueil ou modifié dans le salon ---
+function fixerPseudo(brut) {
+  const p = String(brut || '').trim().slice(0, 14) || 'Pilote';
+  try { localStorage.setItem('motos-lumiere-pseudo', p); } catch (e) {}
+  jeu.nomMoi = p;
+  return p;
+}
+const pseudoSaisi = () => $('champ-pseudo').value;
+
+// --- Aperçu d'une moto (véhicule + couleur ; couleur = '#rrggbb', ARC_EN_CIEL, ou null = couleur par défaut) ---
+// Taille d'affichage lue dans data-l / data-h du canvas. Les aperçus arc-en-ciel sont redessinés en continu.
+function dessinerApercuMoto(cv, type, couleur, now = performance.now()) {
+  const L = +cv.dataset.l || 160, H = +cv.dataset.h || 70, r = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(L * r) || cv.height !== Math.round(H * r)) {
+    cv.width = Math.round(L * r); cv.height = Math.round(H * r); cv.style.width = L + 'px'; cv.style.height = H + 'px';
+  }
+  const arc = couleur === ARC_EN_CIEL, coul = arc ? arcEnCiel(now) : (couleur || COULEURS[0]);
+  const s = H / 70, dx = (L / s - 160) / 2;
+  const g = cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+  g.scale(r * s, r * s); g.translate(dx, 0);
+  for (let i = 0; i < 14; i++) {        // petite traînée derrière la moto
+    g.globalAlpha = 0.35 * (1 - i / 14); g.strokeStyle = arc ? arcEnCiel(now, i * 22) : coul;
+    g.lineWidth = 3; g.beginPath(); g.moveTo(62 - i * 4, 35); g.lineTo(58 - i * 4, 35); g.stroke();
+  }
+  g.globalAlpha = 1;
+  const k = VEHICULES[type].rayon / RAYON_MOTO * 1.6;
+  g.translate(96, 35); g.scale(k, k);
+  g.shadowColor = coul; g.shadowBlur = 14;
+  if (arc) {
+    const gr = g.createLinearGradient(-16, 0, 22, 0);
+    for (let j = 0; j <= 5; j++) gr.addColorStop(j / 5, `hsl(${Math.round(modulo(now * 0.3 + j * 60, 360))}, 100%, 60%)`);
+    g.fillStyle = gr;
+  } else g.fillStyle = coul;
+  tracerCarrosserie(g, type); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.lineWidth = 1.6 / k; g.stroke();
+  dessinerDetailsCarrosserie(g, type);
+  cv.dataset.arc = arc ? '1' : '';
+  cv._redessiner = (t) => dessinerApercuMoto(cv, type, couleur, t);
+}
+setInterval(() => {   // aperçus arc-en-ciel visibles : on les anime
+  const now = performance.now();
+  document.querySelectorAll('canvas[data-arc="1"]').forEach((cv) => { if (cv.offsetParent && cv._redessiner) cv._redessiner(now); });
+}, 60);
+
+// Ma couleur telle que je l'ai choisie : skin exclusif du pseudo, couleur perso, ou null (par défaut)
+const maCouleurChoisie = () => couleurSpeciale(pseudoSaisi()) || (couleurPerso(jeu.couleurMoi) || {}).c || null;
+function descriptionMaMoto() {
+  const special = couleurSpeciale(pseudoSaisi()), perso = couleurPerso(jeu.couleurMoi);
+  const c = special === VERT_APPU ? 'vert exclusif' : special ? 'arc-en-ciel exclusif' : perso ? perso.nom : 'couleur par défaut';
+  return VEHICULES[jeu.vehMoi].nom + ' · ' + c;
+}
+
+// Caractéristiques du véhicule choisi (barres relatives entre les trois véhicules)
+function majCaracteristiques() {
+  const v = VEHICULES[jeu.vehMoi], zone = $('perso-carac');
+  const part = (x, min, max) => Math.round(15 + 85 * borne((x - min) / (max - min), 0, 1));
+  const lignes = [['Vitesse de pointe', part(v.croisiere, 320, 390)], ['Accélération', part(v.acceleration, 200, 310)],
+    ['Maniabilité', part(v.rotation, 2.6, 2.85)], ['Poids (poussée)', part(v.poids, 0.4, 2.4)]];
+  zone.innerHTML = '';
+  for (const [nom, p] of lignes) {
+    const n = document.createElement('span'); n.textContent = nom;
+    const b = document.createElement('span'); b.className = 'barre';
+    const i = document.createElement('i'); i.style.width = p + '%'; b.append(i);
+    zone.append(n, b);
+  }
+  const n = document.createElement('span'); n.textContent = 'Munitions';
+  const t = document.createElement('span'); t.className = 'texte';
+  t.textContent = v.munitionsParBoite + ' par boîte, ' + v.munitionsMax + ' max · taille ' + (jeu.vehMoi === 'leger' ? 'petite' : jeu.vehMoi === 'lourd' ? 'grande (plus facile à toucher)' : 'moyenne');
+  zone.append(n, t);
+}
+
+// --- Panneau « Personnaliser » (véhicule + couleur), le même à l'accueil, en solo et dans le salon ---
 function construirePerso() {
   const zone = $('perso-couleurs');
   zone.innerHTML = '';
@@ -4171,59 +4373,89 @@ function construirePerso() {
       jeu.couleurMoi = c.id;
       try { localStorage.setItem('motos-lumiere-couleur', c.id); } catch (e) {}
       majPerso();
+      if (jeu.mode === 'salon') envoyerMesChoix();
     };
     zone.append(b);
   }
 }
+// Met à jour le panneau et tous les aperçus de « ma moto »
 function majPerso() {
-  const pseudo = $('champ-pseudo').value, special = couleurSpeciale(pseudo);
+  const special = couleurSpeciale(pseudoSaisi());
   $('perso-couleurs').classList.toggle('cache', !!special);
   $('perso-special').classList.toggle('cache', !special);
-  $('perso-special').textContent = special === VERT_APPU ? 'Couleur exclusive : vert' : 'Couleur exclusive : arc-en-ciel';
+  $('perso-special').textContent = special === VERT_APPU ? 'Couleur exclusive de ton pseudo : vert néon'
+    : 'Couleur exclusive de ton pseudo : arc-en-ciel';
   document.querySelectorAll('.pastille-choix').forEach((b) => b.classList.toggle('choisi', b.dataset.id === jeu.couleurMoi));
+  document.querySelectorAll('#perso-vehicules .vehicule-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.type === jeu.vehMoi));
   const choisie = couleurPerso(jeu.couleurMoi);
-  $('perso-nom').textContent = special ? '' : choisie ? 'Ta moto : ' + choisie.nom : 'Par défaut : selon ton ordre d\u2019arrivée dans le salon (cyan, orange, rose, violet)';
-  dessinerApercuPerso(performance.now());
+  $('perso-nom').textContent = special ? '' : choisie ? 'Ta moto : ' + choisie.nom
+    : 'Par défaut : selon ton ordre d’arrivée dans le salon (cyan, orange, rose, violet)';
+  majCaracteristiques();
+  const coul = maCouleurChoisie();
+  for (const id of ['perso-apercu', 'accueil-apercu', 'solo-apercu']) dessinerApercuMoto($(id), jeu.vehMoi, coul);
+  $('accueil-moto-desc').textContent = $('solo-moto-desc').textContent = descriptionMaMoto();
 }
-function dessinerApercuPerso(now) {
-  const cv = $('perso-apercu'), r = window.devicePixelRatio || 1;
-  if (cv.width !== 160 * r) { cv.width = 160 * r; cv.height = 70 * r; }
-  const g = cv.getContext('2d'), type = jeu.vehMoi, special = couleurSpeciale($('champ-pseudo').value);
-  const coul = special === VERT_APPU ? VERT_APPU : special ? arcEnCiel(now) : ((couleurPerso(jeu.couleurMoi) || {}).c || COULEURS[0]);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
-  g.scale(r, r);
-  // petite traînée derrière la moto
-  for (let i = 0; i < 14; i++) {
-    g.globalAlpha = 0.35 * (1 - i / 14); g.strokeStyle = special === ARC_EN_CIEL ? arcEnCiel(now, i * 22) : coul;
-    g.lineWidth = 3; g.beginPath(); g.moveTo(62 - i * 4, 35); g.lineTo(58 - i * 4, 35); g.stroke();
-  }
-  g.globalAlpha = 1;
-  const k = VEHICULES[type].rayon / RAYON_MOTO * 1.6;
-  g.translate(96, 35); g.scale(k, k);
-  g.shadowColor = coul; g.shadowBlur = 14;
-  if (special === ARC_EN_CIEL) {
-    const gr = g.createLinearGradient(-16, 0, 22, 0);
-    for (let j = 0; j <= 5; j++) gr.addColorStop(j / 5, `hsl(${Math.round(modulo(now * 0.3 + j * 60, 360))}, 100%, 60%)`);
-    g.fillStyle = gr;
-  } else g.fillStyle = coul;
-  tracerCarrosserie(g, type); g.fill(); g.shadowBlur = 0;
-  g.strokeStyle = 'rgba(255, 255, 255, 0.9)'; g.lineWidth = 1.6 / k; g.stroke();
-  dessinerDetailsCarrosserie(g, type);
+function ouvrirPerso() {
+  majPerso();
+  montrer('panneau-perso');
+  const choisi = $('perso-vehicules').querySelector('.choisi');
+  if (choisi) choisi.focus();
 }
-setInterval(() => {   // l'aperçu arc-en-ciel défile tant que le panneau est ouvert
-  if (!$('bloc-perso').classList.contains('cache') && estArcEnCiel($('champ-pseudo').value)) dessinerApercuPerso(performance.now());
-}, 60);
+function fermerPerso() {
+  cacher('panneau-perso');
+  const btn = [...document.querySelectorAll('.btn-personnaliser')].find((b) => b.offsetParent);
+  if (btn) btn.focus();
+}
 
-function afficherMenu(message) {
-  jeu.mode = 'menu';
+// --- Écrans ---
+let invitation = null;    // code de la partie quand on arrive par un lien d'invitation (?partie=ABCD)
+
+function remettreAZero() {
   jeu.moi = null; jeu.motos = []; jeu.autres = []; jeu.grille = [];
   jeu.joueurs = [null, null, null, null];
   jeu.pretMoi = false; jeu.classementFinal = null;
   jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.avis = [];
+}
+
+function afficherMenu(message) {
+  jeu.mode = 'menu';
+  remettreAZero();
   cacherEcrans(); cacher('btn-quitter');
   montrer('ecran-menu');
   const zone = $('menu-message');
   if (message) { zone.textContent = message; montrer('menu-message'); } else cacher('menu-message');
+  $('menu-invitation').classList.toggle('cache', !invitation);
+  $('btn-invitation').classList.toggle('cache', !invitation);
+  if (invitation) {
+    $('menu-invitation').textContent = 'Tu es invité(e) à la partie ' + invitation + ' : choisis ton pseudo puis appuie sur Entrée.';
+    $('btn-invitation').textContent = 'Rejoindre la partie ' + invitation;
+  }
+  majPerso();
+}
+
+function afficherSolo() {
+  cacherEcrans();
+  montrer('ecran-solo');
+  marquerCircuit('choix-circuit', circuitChoisi);
+  majTours();
+  majPerso();
+  $('btn-partir').focus();
+}
+
+// etape : 'choix' (créer / rejoindre) ou 'rejoindre' (saisie du code)
+function afficherMulti(etape = 'choix', message) {
+  cacherEcrans();
+  montrer('ecran-multi');
+  $('multi-choix').classList.toggle('cache', etape !== 'choix');
+  $('multi-rejoindre').classList.toggle('cache', etape !== 'rejoindre');
+  const zone = $('multi-message');
+  if (message) { zone.textContent = message; montrer('multi-message'); } else cacher('multi-message');
+  if (etape === 'rejoindre') $('champ-code').focus(); else $('btn-creer').focus();
+}
+
+function rejoindreAvecCode(code) {
+  if (!/^[A-Z]{4}$/.test(code)) { afficherMulti('rejoindre', 'Le code doit contenir 4 lettres.'); return; }
+  lirePseudo(); rejoindrePartie(code);
 }
 
 function afficherSalon(estHote) {
@@ -4232,42 +4464,39 @@ function afficherSalon(estHote) {
   cacherEcrans(); cacher('btn-quitter');
   montrer('ecran-salon');
   cacher('salon-message'); cacher('salon-couleur');
-  $('salon-titre').textContent = estHote ? 'Salon d’attente — ta partie' : 'Salon d’attente — partie ' + Reseau.code;
-  $('salon-bloc-code').classList.toggle('cache', !estHote);
-  $('salon-reglages').classList.toggle('cache', !estHote);
-  const codePret = Reseau.peer && Reseau.peer.open && estHote;
-  $('salon-code').textContent = codePret ? Reseau.code : '····';
-  $('salon-lien').value = codePret ? lienPartie(Reseau.code) : '';
-  if (estHote) {
-    const sel = $('salon-choix-circuit');
-    sel.innerHTML = '';
-    for (const def of CIRCUITS) {
-      const o = document.createElement('option');
-      o.value = def.id; o.textContent = def.nom + (def.sousTitre ? ' (' + def.sousTitre + ')' : '');
-      sel.append(o);
-    }
-  }
+  $('salon-titre').textContent = estHote ? 'Salon d’attente — ta partie' : 'Salon d’attente';
+  $('salon-pseudo').value = jeu.nomMoi;
   majSalonUI();
 }
 
 const nomCompletCircuit = () => 'Circuit : ' + Circuit.nom + (Circuit.sousTitre ? ' (' + Circuit.sousTitre + ')' : '')
   + ' — ' + texteTours(jeu.nbTours);
 
-// Salon : liste des joueurs (pseudo, véhicule, couleur, ping, prêt), réglages, boutons
+// Salon : code, circuit et tours, joueurs (aperçu de la moto, pseudo, véhicule, ping, prêt), boutons
 function majSalonUI() {
   if (jeu.mode !== 'salon') return;
   const hote = Reseau.estHote;
+  const codePret = Reseau.code && (!hote || (Reseau.peer && Reseau.peer.open));
+  $('salon-code').textContent = codePret ? Reseau.code : '····';
+  $('salon-lien').value = codePret ? lienPartie(Reseau.code) : '';
+  $('btn-copier').disabled = !codePret;
+  $('salon-aide-circuit').textContent = hote ? '(c’est toi qui choisis, jusqu’au lancement)' : '(choisi par le créateur de la partie)';
+  marquerCircuit('salon-circuits', jeu.circuitId, hote);
+  $('salon-val-tours').textContent = texteTours(jeu.nbTours);
+  $('salon-tours-moins').classList.toggle('cache', !hote);
+  $('salon-tours-plus').classList.toggle('cache', !hote);
+  $('salon-tours-moins').disabled = jeu.nbTours <= TOURS_MIN;
+  $('salon-tours-plus').disabled = jeu.nbTours >= TOURS_MAX;
   $('salon-circuit').textContent = nomCompletCircuit() + ' · taille des motos ' + Math.round(jeu.echelle * 100) + ' %';
-  if (hote) { $('salon-choix-circuit').value = jeu.circuitId; $('salon-val-tours').textContent = texteTours(jeu.nbTours); }
+  if (document.activeElement !== $('salon-pseudo') && !minuteurPseudo) $('salon-pseudo').value = jeu.nomMoi;
   const ul = $('salon-joueurs');
   ul.innerHTML = '';
   const presents = joueursPresents();
   for (const j of presents) {
     const li = document.createElement('li');
-    const pastille = document.createElement('span');
-    pastille.className = 'pastille';
-    pastille.style.background = j.couleur === ARC_EN_CIEL ? FOND_ARC_CSS : j.couleur;
-    if (j.couleur !== ARC_EN_CIEL) pastille.style.boxShadow = '0 0 8px ' + j.couleur;
+    const cv = document.createElement('canvas');
+    cv.className = 'apercu-moto'; cv.dataset.l = 76; cv.dataset.h = 32;
+    dessinerApercuMoto(cv, j.veh, j.couleur);
     const nom = document.createElement('span'); nom.className = 'nom';
     nom.textContent = j.nom + (j.slot === jeu.slotMoi ? ' (toi)' : '') + (j.slot === 0 ? ' — créateur' : '');
     const vh = document.createElement('span'); vh.className = 'vh'; vh.textContent = VEHICULES[j.veh].nom;
@@ -4277,25 +4506,21 @@ function majSalonUI() {
     const etat = document.createElement('span');
     const pret = j.slot === 0 || j.pret;
     etat.className = 'etat' + (pret ? ' pret' : ''); etat.textContent = pret ? 'Prêt' : 'Pas prêt';
-    li.append(pastille, nom, vh, ping, etat);
+    li.append(cv, nom, vh, ping, etat);
     ul.append(li);
   }
   for (let k = presents.length; k < NB_JOUEURS_MAX; k++) {
     const li = document.createElement('li'); li.className = 'vide'; li.textContent = 'place libre';
     ul.append(li);
   }
-  // Couleurs changées pour cette course (couleur déjà prise par quelqu'un arrivé avant)
+  // Couleurs changées pour cette course (couleur déjà prise par quelqu'un d'autre avant)
   const changes = presents.filter((j) => j.change);
   if (changes.length) {
     $('salon-couleur').textContent = changes.map((j) => j.slot === jeu.slotMoi
-      ? 'Ta couleur est déjà prise : tu rouleras en ' + nomCouleur(j.couleur) + ' pour cette course.'
+      ? 'Ta couleur est déjà prise : tu rouleras en ' + nomCouleur(j.couleur) + ' (ou choisis-en une autre dans « Personnaliser »).'
       : j.nom + ' roulera en ' + nomCouleur(j.couleur) + ' (couleur déjà prise).').join(' ');
     montrer('salon-couleur');
   } else cacher('salon-couleur');
-  document.querySelectorAll('#salon-vehicule .vehicule-carte').forEach((b) => {
-    b.classList.toggle('choisi', b.dataset.type === jeu.vehMoi);
-    b.disabled = !hote && jeu.pretMoi;
-  });
   const lancer = $('btn-lancer'), pretB = $('btn-pret');
   lancer.classList.toggle('cache', !hote);
   pretB.classList.toggle('cache', hote || jeu.slotMoi < 1);
@@ -4310,7 +4535,19 @@ function majSalonUI() {
     pretB.classList.toggle('pret', jeu.pretMoi);
     pretB.textContent = !synchro ? 'Synchronisation des horloges…' : jeu.pretMoi ? 'Prêt(e) ✓ (cliquer pour annuler)' : 'Je suis prêt(e)';
   }
-  $('salon-details').textContent = hote ? '' : 'Le créateur choisit le circuit et lance la course quand tout le monde est prêt.';
+}
+
+// Pseudo modifié dans le salon : envoyé à tous (après une courte pause dans la saisie)
+let minuteurPseudo = null;
+function validerPseudoSalon() {
+  clearTimeout(minuteurPseudo); minuteurPseudo = null;
+  if (jeu.mode !== 'salon') return;
+  const brut = $('salon-pseudo').value;
+  $('champ-pseudo').value = brut.trim();
+  const avant = jeu.nomMoi;
+  fixerPseudo(brut);
+  majPerso();
+  if (jeu.nomMoi !== avant) envoyerMesChoix();
 }
 
 function majSalon(texte) { $('salon-statut').textContent = texte; }
@@ -4423,19 +4660,54 @@ addEventListener('keyup', (e) => {
 });
 addEventListener('blur', () => { for (const k in touches) touches[k] = false; });
 
+// --- Navigation au clavier : Entrée valide, Échap revient à l'écran précédent ---
+const visible = (id) => !$(id).classList.contains('cache');
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  const cible = e.target, surBouton = cible && cible.tagName === 'BUTTON';
+  if (visible('panneau-perso')) { e.preventDefault(); fermerPerso(); return; }
+  if (visible('ecran-alerte')) { e.preventDefault(); afficherMenu(); return; }
+  if (jeu.mode === 'solo' || jeu.mode === 'multi') return;          // en course : touches de jeu
+  if (visible('ecran-menu')) {
+    if (e.key === 'Enter' && cible === $('champ-pseudo')) {
+      e.preventDefault();
+      if (invitation) $('btn-invitation').click(); else $('btn-solo').focus();
+    }
+  } else if (visible('ecran-solo')) {
+    if (e.key === 'Escape') afficherMenu();
+    else if (!surBouton) $('btn-partir').click();
+  } else if (visible('ecran-multi')) {
+    if (e.key === 'Escape') { if (visible('multi-rejoindre')) afficherMulti('choix'); else afficherMenu(); }
+    else if (cible === $('champ-code')) $('btn-rejoindre').click();
+  } else if (visible('ecran-salon')) {
+    if (e.key === 'Escape') { retourMenu(); return; }
+    if (cible === $('salon-pseudo')) { e.preventDefault(); validerPseudoSalon(); cible.blur(); return; }
+    if (surBouton) return;
+    if (Reseau.estHote) { if (!$('btn-lancer').disabled) $('btn-lancer').click(); }
+    else if (!$('btn-pret').disabled) $('btn-pret').click();
+  }
+});
+
 // --- Boutons ---
+document.querySelectorAll('.btn-personnaliser').forEach((b) => { b.onclick = ouvrirPerso; });
+$('btn-perso-ok').onclick = fermerPerso;
+$('panneau-perso').addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) fermerPerso(); });
+$('btn-solo').onclick = () => { lirePseudo(); afficherSolo(); };
+$('btn-multi').onclick = () => { lirePseudo(); afficherMulti('choix'); };
+$('btn-partir').onclick = () => { lirePseudo(); lancerSolo(); };
+$('btn-retour-solo').onclick = () => afficherMenu();
+$('btn-retour-multi').onclick = () => { if (visible('multi-rejoindre')) afficherMulti('choix'); else afficherMenu(); };
 $('btn-creer').onclick = () => { lirePseudo(); utiliserCircuit(circuitChoisi); creerPartie(); };
-$('btn-rejoindre').onclick = () => {
-  const code = $('champ-code').value.trim().toUpperCase();
-  if (!/^[A-Z]{4}$/.test(code)) { afficherMenu('Le code doit contenir 4 lettres.'); $('champ-code').focus(); return; }
-  lirePseudo(); rejoindrePartie(code);
+$('btn-vers-rejoindre').onclick = () => afficherMulti('rejoindre');
+$('btn-rejoindre').onclick = () => rejoindreAvecCode($('champ-code').value.trim().toUpperCase());
+$('btn-invitation').onclick = () => {
+  if (!$('champ-pseudo').value.trim()) { afficherMenu('Choisis d’abord un pseudo.'); $('champ-pseudo').focus(); return; }
+  rejoindreAvecCode(invitation);
 };
 $('champ-code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
-$('champ-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-rejoindre').click(); });
-$('champ-pseudo').addEventListener('keydown', (e) => { if (e.key === 'Enter') ($('champ-code').value.length === 4 ? $('btn-rejoindre') : $('btn-creer')).click(); });
-$('btn-solo').onclick = () => { lirePseudo(); lancerSolo(); };
-$('btn-perso').onclick = () => { $('bloc-perso').classList.toggle('cache'); majPerso(); };
 $('champ-pseudo').addEventListener('input', majPerso);
+$('salon-pseudo').addEventListener('input', () => { clearTimeout(minuteurPseudo); minuteurPseudo = setTimeout(validerPseudoSalon, 400); });
+$('salon-pseudo').addEventListener('blur', () => { if (minuteurPseudo) validerPseudoSalon(); });
 $('btn-annuler').onclick = retourMenu;
 $('btn-quitter').onclick = (e) => { e.currentTarget.blur(); retourMenu(); };
 $('btn-copier').onclick = async () => {
@@ -4458,14 +4730,15 @@ $('btn-pret').onclick = (e) => {
   envoyerMesChoix();
 };
 $('btn-lancer').onclick = (e) => { e.currentTarget.blur(); lancerCourseHote(); };
-$('salon-choix-circuit').onchange = (e) => {
-  if (!Reseau.estHote || !CIRCUITS_PRETS[e.target.value]) return;
-  circuitChoisi = e.target.value;
-  utiliserCircuit(circuitChoisi);
+function choisirCircuitSalon(id) {
+  if (!Reseau.estHote || jeu.mode !== 'salon' || !CIRCUITS_PRETS[id]) return;
+  circuitChoisi = id;
+  try { localStorage.setItem('motos-lumiere-circuit', id); } catch (e) {}
+  utiliserCircuit(id);
   diffuserSalon();
-};
+}
 const changerToursSalon = (d) => {
-  if (!Reseau.estHote) return;
+  if (!Reseau.estHote || jeu.mode !== 'salon') return;
   toursChoisis = jeu.nbTours = borne(jeu.nbTours + d, TOURS_MIN, TOURS_MAX);
   majTours();
   diffuserSalon();
@@ -4492,10 +4765,12 @@ addEventListener('resize', redimensionner);
   try { const c = localStorage.getItem('motos-lumiere-circuit'); if (CIRCUITS_PRETS[c]) circuitChoisi = c; } catch (e) {}
   if (params.get('pseudo')) $('champ-pseudo').value = params.get('pseudo');
   if (CIRCUITS_PRETS[params.get('circuit')]) circuitChoisi = params.get('circuit');
+  jeu.nomMoi = $('champ-pseudo').value.trim() || 'Pilote';
   // Charge la police devanagari pour le canvas (nom du circuit dans le HUD)
   if (document.fonts && document.fonts.load) document.fonts.load('600 16px "Noto Sans Devanagari"', 'मेरी छोटी शेरनी').catch(() => {});
   if (params.has('lag')) { $('chk-latence').checked = true; }
-  construireSelecteurCircuits();
+  construireSelecteurCircuits('choix-circuit', choisirCircuitSolo);
+  construireSelecteurCircuits('salon-circuits', choisirCircuitSalon);
   // Tours, véhicule et taille des motos : dernières valeurs choisies (ou ?tours=3&vehicule=lourd&taille=150)
   try {
     toursChoisis = borne(parseInt(localStorage.getItem('motos-lumiere-tours'), 10) || 1, TOURS_MIN, TOURS_MAX);
@@ -4511,24 +4786,20 @@ addEventListener('resize', redimensionner);
   try { const co = localStorage.getItem('motos-lumiere-couleur'); if (couleurPerso(co)) jeu.couleurMoi = co; } catch (e) {}
   if (couleurPerso(params.get('couleur'))) jeu.couleurMoi = params.get('couleur');
   construirePerso();
-  majPerso();
   const curseur = $('curseur-taille');
   curseur.min = TAILLE_GLOBALE_MIN; curseur.max = TAILLE_GLOBALE_MAX; curseur.step = TAILLE_GLOBALE_PAS;
   curseur.value = tailleChoisie;
   $('val-taille').textContent = tailleChoisie + ' %';
   if (tailleChoisie !== 100) $('reglages-test').open = true;
+  // Lien d'invitation (?partie=ABCD) : directement au salon si le pseudo est déjà connu, sinon on le demande d'abord
   const code = (params.get('partie') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-  if (code.length === 4) {
-    $('champ-code').value = code;
-    const inv = $('menu-invitation');
-    inv.textContent = 'Tu es invité(e) à la partie ' + code + ' : choisis ton pseudo puis clique sur « Rejoindre ».';
-    montrer('menu-invitation');
-    $('btn-creer').classList.add('secondaire');
-  }
-  if (typeof Peer === 'undefined') afficherMenu("PeerJS n'a pas pu être chargé : le jeu en ligne est indisponible (le mode solo fonctionne).");
+  if (code.length === 4) { invitation = code; $('champ-code').value = code; }
   redimensionner();
   requestAnimationFrame(boucle);
-  // Démarrage automatique (utile pour les tests) : ?auto=creer | ?auto=rejoindre&partie=ABCD | ?auto=solo
+  if (typeof Peer === 'undefined') { invitation = null; afficherMenu("PeerJS n'a pas pu être chargé : le jeu en ligne est indisponible (le mode solo fonctionne)."); }
+  else if (invitation && $('champ-pseudo').value.trim()) rejoindreAvecCode(invitation);
+  else { afficherMenu(); if (invitation) $('champ-pseudo').focus(); }
+  // Démarrage automatique (utile pour les tests) : ?auto=creer | ?auto=rejoindre&partie=ABCD (le lien suffit) | ?auto=solo
   const auto = params.get('auto');
   if (auto === 'creer') {
     $('btn-creer').click();
@@ -4537,11 +4808,10 @@ addEventListener('resize', redimensionner);
     if (n >= 2) setInterval(() => { if (jeu.mode === 'salon' && joueursPresents().length >= n && peutLancer()) lancerCourseHote(); }, 300);
   }
   else if (auto === 'rejoindre' && code.length === 4) {
-    $('btn-rejoindre').click();
     // Tests : ?pret=1 coche « Prêt » dès que l'horloge est synchronisée (et à chaque retour au salon)
     if (params.get('pret') === '1') setInterval(() => { if (jeu.mode === 'salon' && !jeu.pretMoi && jeu.slotMoi > 0 && Reseau.echantillons.length >= 3) $('btn-pret').click(); }, 300);
   }
-  else if (auto === 'solo') $('btn-solo').click();
+  else if (auto === 'solo') { lirePseudo(); lancerSolo(); }
 })();
 
 // Accès de débogage depuis la console

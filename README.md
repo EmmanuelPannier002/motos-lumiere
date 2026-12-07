@@ -6,21 +6,38 @@ Course de motos néon en ligne de 1 à 4 joueurs, façon Tron, dans le navigateu
 
 Un seul fichier `index.html`, rien à installer, aucun compte nécessaire. Les joueurs sont reliés directement (WebRTC via [PeerJS](https://peerjs.com)) : le créateur de la partie sert de relais aux autres.
 
+## L'écran d'accueil
+
+Ton **pseudo**, l'aperçu de **ta moto** (véhicule et couleur) avec le bouton **🎨 Personnaliser**, puis deux gros boutons :
+**Jouer solo** et **Multijoueur**. Les *Réglages test* (taille des motos, latence simulée) sont repliés tout en bas.
+
+- **🎨 Personnaliser** ouvre un panneau avec le choix du **véhicule** (Léger, Moyen, Lourd, avec leurs caractéristiques)
+  et de la **couleur**, et un aperçu en direct. Les choix sont retenus par le navigateur. C'est le même panneau
+  à l'accueil, sur l'écran solo et dans le salon d'attente.
+- **Jouer solo** : choix du circuit (avec l'aperçu du tracé) et du nombre de tours (1 à 9), puis **Partir**.
+- **Multijoueur** : **Créer une partie** ou **Rejoindre une partie** (code à 4 lettres).
+- Clavier : **Entrée** valide, **Échap** revient à l'écran précédent (et quitte la course pendant une partie).
+
 ## Lancer une partie (2 à 4 joueurs)
 
-1. Ouvre le lien du jeu, entre ton pseudo, choisis ton véhicule, puis clique sur **Créer une partie** (bloc « Multijoueur »).
+1. **Multijoueur → Créer une partie** : tu arrives dans le salon d'attente, avec le **code** de la partie bien visible.
 2. Clique sur **Copier le lien** et envoie-le aux autres (par exemple `…/motos-lumiere/?partie=KLMR`), jusqu'à 3 personnes.
-   Elles peuvent aussi taper le code de 4 lettres dans « Rejoindre avec un code ».
-3. **Le salon** liste chaque joueur avec son pseudo, son véhicule, sa couleur, son ping et une pastille **Prêt**.
-   Chacun peut changer de véhicule tant qu'il n'est pas prêt, puis clique sur **Prêt**.
-   Le créateur choisit le **circuit** et le **nombre de tours** (1 à 9) ; son bouton **Lancer la course** s'active
-   dès qu'il y a au moins 2 joueurs et que tout le monde est prêt.
+   Le lien mène directement au salon (on demande d'abord un pseudo s'il n'y en a pas encore). On peut aussi passer par
+   **Multijoueur → Rejoindre une partie** et taper le code.
+3. **Le salon** montre chaque joueur avec l'aperçu de sa moto (véhicule et couleur), son pseudo, son ping et une pastille **Prêt**.
+   - Jusqu'au lancement, chacun peut modifier son **pseudo** et ouvrir **🎨 Personnaliser ma moto** : chaque changement
+     s'affiche en direct chez tout le monde. Changer de moto ne retire pas le statut « Prêt ».
+   - Le créateur choisit le **circuit** et le **nombre de tours** jusqu'au lancement ; les autres voient ces choix en direct.
+   - Son bouton **Lancer la course** s'active dès qu'il y a au moins 2 joueurs et que tout le monde est prêt.
+   - Au lancement, véhicules, couleurs et pseudos sont **figés** et envoyés une dernière fois à tous :
+     tous les écrans utilisent exactement les mêmes valeurs.
 4. **Grille de départ** : 4 places en quinconce (2 rangées de 2) derrière la ligne, dans l'ordre d'arrivée dans le salon
    (le créateur en pole).
 5. Le gagnant est celui qui boucle **tous les tours** avec le meilleur temps total. **Dès que le premier a fini,
    les autres ont 30 secondes** (compte à rebours affiché) ; ceux qui n'ont pas fini sont « Non classé »,
    départagés par leur avancée. L'écran de fin affiche, du 1er au 4e : pseudo, véhicule, temps total et meilleur tour.
-6. **Rejouer** ramène tout le monde au salon, sur le même circuit : chacun se remet **Prêt** et le créateur relance.
+6. **Rejouer** ramène tout le monde au salon, sur le même circuit : on peut de nouveau tout changer, chacun se remet
+   **Prêt** et le créateur relance.
 
 **Affichage** : à 2 joueurs, l'écran est coupé en deux (toi à gauche, l'adversaire à droite). À 3 ou 4, ta vue prend
 environ 70 % de la largeur et les autres sont empilés dans une colonne à droite (pseudo, couleur, position et tour).
@@ -32,7 +49,7 @@ s'affiche sous les chronos. Ton ping s'affiche en petit en bas de l'écran.
 - Si un invité quitte la partie en pleine course, sa moto disparaît (« X a quitté la course ») et la course continue.
 - Si le créateur quitte la partie, tout le monde est prévenu et revient au menu.
 
-**Solo** (bloc « Solo ») : on choisit le circuit et le nombre de tours dans le menu et on roule seul, en plein écran.
+**Solo** : on roule seul, en plein écran.
 
 ### Réseau (pour les curieux)
 
@@ -79,7 +96,7 @@ et éventuellement des rochers et des crabes).
 
 ## Véhicules
 
-Chaque joueur choisit le sien (dans le menu, ou sur l'écran de fin avant de rejouer) :
+Chaque joueur choisit le sien (dans **🎨 Personnaliser**, ou sur l'écran de fin avant de rejouer) :
 
 | Véhicule | Taille | Poids | Accélération | Vitesse de pointe | Maniabilité | Munitions par boîte | Munitions max |
 |---|---|---|---|---|---|---|---|
@@ -118,21 +135,21 @@ Chaque joueur choisit le sien (dans le menu, ou sur l'écran de fin avant de rej
 
 ## Couleurs
 
-- **🎨 Personnaliser** (dans le menu) : 8 couleurs néon au choix (cyan, orange, rouge, rose, violet, bleu, jaune, blanc),
+- **🎨 Personnaliser** (accueil, écran solo, salon) : 8 couleurs néon au choix (cyan, orange, rouge, rose, violet, bleu, jaune, blanc),
   avec un aperçu de ton véhicule. La couleur s'applique à la moto, à la traînée, aux projectiles, au HUD et à la mini-carte.
   Elle est envoyée aux autres joueurs et retenue par le navigateur.
-- Si plusieurs joueurs ont la même couleur, le premier arrivé dans le salon la garde ; les suivants reçoivent automatiquement
-  une autre couleur libre pour la course (un petit message l'indique dans le salon).
+- Si plusieurs joueurs ont la même couleur, celui qui l'a prise en premier la garde ; celui qui l'a prise en dernier
+  reçoit automatiquement une autre couleur libre (un petit message l'indique dans le salon, en direct).
 - Couleurs exclusives : le pseudo **Appu** roule en vert néon (le vert n'est disponible pour personne d'autre),
   le pseudo **PD** roule en arc-en-ciel (moto, traînée, projectiles et pastille qui changent de couleur en continu).
-  Si deux joueurs prennent le même pseudo exclusif, seul le premier arrivé garde la couleur spéciale.
+  Si deux joueurs prennent le même pseudo exclusif, seul celui qui l'a pris en premier garde la couleur spéciale.
 
 ## Réglages et dépannage
 
 - Tous les réglages (véhicules, boost, murs, poussée, munitions, tir, ralentissement, tours, réseau) sont des constantes en haut du script dans `index.html`.
 - **Réglages test → Taille des motos** (80 % à 150 %) : agrandit ou réduit tous les véhicules, dessin et collisions compris.
   En multijoueur, c'est la valeur du créateur de la partie qui s'applique à tous les joueurs. La dernière valeur est retenue par le navigateur.
-- **Test de latence** : *Commandes et options → Debug : simuler 300 ms de latence*, ou ajoute `?lag=300` à l'adresse.
+- **Test de latence** : *Réglages test → Debug : simuler 300 ms de latence*, ou ajoute `?lag=300` à l'adresse.
 - **La connexion ne s'établit pas** (certains réseaux d'entreprise ou 4G) : renseigne un serveur relais dans la constante `SERVEURS_TURN`.
 - La mise en relation utilise le serveur public gratuit de PeerJS ; ensuite, les données passent directement d'un navigateur à l'autre.
 
