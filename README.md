@@ -74,8 +74,9 @@ s'affiche sous les chronos. Ton ping s'affiche en petit en bas de l'écran.
 | **Cœur** | tracé en forme de cœur : épingle serrée dans le creux du haut, grand virage arrondi en bas, bords rose néon. Un monde tout en cœurs : arbres, buissons et fleurs en cœur, étangs en cœur avec reflets et ponts, chemins, maisons au toit en cœur, nuages et ballons qui flottent, petits cœurs qui s'envolent, frise de cœurs néon le long de la piste, et une gerbe de cœurs autour de la moto à chaque passage de la ligne |
 | **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste. **4 serpents** rampent sur la piste (voir plus bas). Avant chaque départ, Ganesh se tient au bord de la ligne et bénit les motos (son auréole brille pendant le compte à rebours), puis il part se promener dans la jungle (point doré sur la mini-carte). Le décor est identique sur tous les écrans. |
 | **Lune Rouge** | lune rocheuse rouge façon Mars : la piste file au fond de ravins (falaises en strates, ombres portées, éboulis, crevasses), avec par endroits le ciel étoilé et une planète géante. Poussière soulevée par les motos, petites chutes de cailloux, bords néon rouge-orangé qui pulsent. **Circuit à pièges** (voir plus bas) |
+| **LOSAM** *(le circuit tag)* | le mot LOSAM écrit d'un seul trait façon tag, départ en haut du L. Une ambiance par lettre, avec des transitions douces : **L** street art (murs de béton tagués, bombes de peinture, flaques fluo, grillages, lampadaires qui grésillent), **O** Paris la nuit (tour Eiffel vue du ciel et son ombre, immeubles haussmanniens aux toits de zinc, la Seine avec ses péniches, bouquinistes, terrasses de café, bouches de métro), **S** open space (bureaux et écrans qui scintillent, chaises, plantes, photocopieuse, machine à café, fontaine, tableaux blancs, néons du plafond), **A** grotte (parois, stalagmites, cristaux qui pulsent, eau souterraine, champignons phosphorescents), **M** fête foraine de nuit (grande roue qui tourne, montagnes russes, carrousel, stands de barbe à papa et de pop-corn, ballons, guirlandes, feux d'artifice). **Circuit à obstacles** (voir plus bas) |
 
-Sauf les pièges de Lune Rouge et les serpents de la jungle, les décors sont purement visuels : rien n'est dessiné sur la piste, ils ne changent ni le tracé ni la physique,
+Sauf les pièges de Lune Rouge, les serpents de la jungle et les obstacles de LOSAM, les décors sont purement visuels : rien n'est dessiné sur la piste, ils ne changent ni le tracé ni la physique,
 et ils sont identiques sur tous les écrans (tirage fixé par circuit, animations calées sur l'horloge commune de la course).
 
 Pour ajouter un circuit : ajoute une entrée dans la liste `CIRCUITS` en haut de `index.html`
@@ -110,6 +111,24 @@ et éventuellement des rochers, des crabes et des serpents).
 - Les percuter fait rebondir la moto et lui fait perdre environ 70 % de sa vitesse, comme un crabe.
 - 1 point de vie : un seul tir suffit. Ils reviennent 15 s plus tard. Points verts ou ocre sur la mini-carte.
 - Les tigres restent du décor, et Ganesh n'est jamais touché. Réglages : constante `SERPENTS`.
+
+### Les obstacles de LOSAM
+
+- **L — badges** (5, bouclier bleu à étoile rouge) : ils se promènent sur la piste, au même endroit sur tous les écrans.
+  En toucher un **vide entièrement la jauge de boost** (flash et « BOOST VIDÉ ! »), sans ralentir ni dévier la moto.
+  Indestructibles, les tirs les traversent.
+- **O — flèches turbo** (10, vert foncé néon, dans le sens de la course) : passer dessus donne la vitesse maximale
+  du boost pendant 1,5 s, **sans consommer la jauge**.
+- **S — serpents** (5), mêmes règles que dans la jungle.
+- **A — caisses et passage secret** : 12 caisses sur la boucle du A. La barre du A est un **passage secret**,
+  fermé par un mur de briques tagué. Le mur bloque comme un mur de piste ; il se fissure à chaque tir et tombe après
+  **3 tirs de rafale, 1 missile ou 1 onde de bombe**. Le passage s'ouvre alors pour tout le monde, puis le mur se
+  reconstruit 20 s plus tard (seulement si aucune moto n'est dedans), au même moment sur tous les écrans.
+  Le passage est plein de **boue** : sans boost on y roule à 10 % de la vitesse de croisière, avec le boost à pleine vitesse.
+  Il n'est donc rentable qu'avec le boost. Les tours sont comptés pareil par la boucle ou par le passage.
+- **M — un peu de tout** : 2 badges, 3 flèches turbo, 2 serpents, 4 caisses.
+- Sur la mini-carte : badges en bleu, flèches en vert, mur en orange, passage en pointillés violets.
+- Tous les réglages sont regroupés dans la constante `LOSAM` en haut du script.
 
 ## Véhicules
 
