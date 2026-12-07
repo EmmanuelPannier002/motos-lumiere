@@ -57,8 +57,11 @@ s'affiche sous les chronos. Ton ping s'affiche en petit en bas de l'écran.
   sur sa propre moto et envoie son état environ 20 fois par seconde (le créateur regroupe les états des autres invités).
 - L'horloge de course est calée sur celle du créateur ; les autres motos sont extrapolées selon l'âge réel du message
   (relais compris), puis lissées.
-- Tirs, impacts, boîtes de munitions, rochers et arrivées sont diffusés à tous. C'est la moto touchée qui détecte
-  l'impact et l'annonce : tout le monde voit l'explosion. Un projectile peut toucher n'importe quel adversaire.
+- Tirs, missiles, bombes, caisses, rochers et arrivées sont diffusés à tous. C'est la moto touchée qui détecte
+  l'impact et l'annonce (toupie visible chez tout le monde). Un missile est simulé chez chacun, mais c'est le client
+  de sa cible qui décide s'il touche. Une bombe n'explose qu'une fois, même si deux motos la déclenchent en même temps.
+- Les points de vie des crabes et serpents sont tenus par le créateur de la partie : les invités lui signalent leurs
+  touches, il diffuse dégâts, morts et heure de réapparition (horloge commune).
 - Messages génériques `{ t: type, de: joueur, … }` : `diffuser(type, données)` envoie à tous, `envoyerA(joueur, type, données)`
   à un seul, `surMessage(type, fonction)` enregistre le traitement. Ajouter un nouvel objet partagé (projectile spécial,
   ennemi, caisse…) revient à déclarer un type de message et son gestionnaire.
@@ -69,15 +72,15 @@ s'affiche sous les chronos. Ton ping s'affiche en petit en bas de l'écran.
 |---|---|
 | **Néon City** | lignes droites, chicane et épingle, bords violets. Ville cyberpunk de nuit vue du ciel : gratte-ciel en perspective (antennes, héliports, climatiseurs, toits-terrasses), fenêtres qui s'allument et s'éteignent, enseignes néon clignotantes (HÔTEL, RAMEN, OUVERT 24/24, ARCADE…), rues éclairées avec lampadaires et petites voitures, quelques véhicules volants et une légère brume |
 | **Cœur** | tracé en forme de cœur : épingle serrée dans le creux du haut, grand virage arrondi en bas, bords rose néon. Un monde tout en cœurs : arbres, buissons et fleurs en cœur, étangs en cœur avec reflets et ponts, chemins, maisons au toit en cœur, nuages et ballons qui flottent, petits cœurs qui s'envolent, frise de cœurs néon le long de la piste, et une gerbe de cœurs autour de la moto à chaque passage de la ligne |
-| **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste. Avant chaque départ, Ganesh se tient au bord de la ligne et bénit les motos (son auréole brille pendant le compte à rebours), puis il part se promener dans la jungle (point doré sur la mini-carte). Le décor est identique sur tous les écrans. |
+| **मेरी छोटी शेरनी** *(Ma petite tigresse)* | circuit sinueux dans la jungle : longue ligne droite, enchaînement de virages et grandes courbes rapides. Bords orange néon rayés de noir façon tigre, banians, cocotiers, manguiers et neems, des tigres qui vous suivent du regard au bord de la piste. **4 serpents** rampent sur la piste (voir plus bas). Avant chaque départ, Ganesh se tient au bord de la ligne et bénit les motos (son auréole brille pendant le compte à rebours), puis il part se promener dans la jungle (point doré sur la mini-carte). Le décor est identique sur tous les écrans. |
 | **Lune Rouge** | lune rocheuse rouge façon Mars : la piste file au fond de ravins (falaises en strates, ombres portées, éboulis, crevasses), avec par endroits le ciel étoilé et une planète géante. Poussière soulevée par les motos, petites chutes de cailloux, bords néon rouge-orangé qui pulsent. **Circuit à pièges** (voir plus bas) |
 
-Sauf les pièges de Lune Rouge, les décors sont purement visuels : rien n'est dessiné sur la piste, ils ne changent ni le tracé ni la physique,
+Sauf les pièges de Lune Rouge et les serpents de la jungle, les décors sont purement visuels : rien n'est dessiné sur la piste, ils ne changent ni le tracé ni la physique,
 et ils sont identiques sur tous les écrans (tirage fixé par circuit, animations calées sur l'horloge commune de la course).
 
 Pour ajouter un circuit : ajoute une entrée dans la liste `CIRCUITS` en haut de `index.html`
-(nom, points du tracé, largeur, ligne de départ, emplacements des boîtes de munitions,
-et éventuellement des rochers et des crabes).
+(nom, points du tracé, largeur, ligne de départ, emplacements des caisses bonus,
+et éventuellement des rochers, des crabes et des serpents).
 
 ### Les pièges de Lune Rouge
 
@@ -91,18 +94,32 @@ et éventuellement des rochers et des crabes).
   un passage d'au moins 65 px d'un côté. Leurs déplacements sont calculés à partir de l'horloge de la course :
   ils sont exactement au même endroit sur tous les écrans. Les percuter fait rebondir la moto et lui fait perdre
   environ 70 % de sa vitesse (le crabe lève les pinces, mais ne bouge pas).
-- Rochers et crabes arrêtent les projectiles. Sur la mini-carte : rochers en gris, crabes en rouge.
-- Tous leurs réglages sont regroupés dans la constante `PIEGES` en haut du script.
+- **Les crabes se détruisent** : 3 points de vie. Un tir de rafale en retire 1 (une barre de vie apparaît au-dessus
+  du crabe touché) ; un missile ou l'onde de choc d'une bombe le tue d'un coup. Il explose, disparaît et revient
+  15 s plus tard à son point de départ, au même moment sur tous les écrans.
+- Les rochers arrêtent les tirs de rafale sans casser ; un missile ou une bombe les brise.
+  Sur la mini-carte : rochers en gris, crabes en rouge.
+- Tous leurs réglages sont regroupés dans les constantes `PIEGES` et `ENNEMIS` en haut du script.
+
+### Les serpents de मेरी छोटी शेरनी
+
+- 4 serpents néon (vert foncé ou ocre, à motifs) : 2 sur le côté gauche du circuit, 2 sur le côté droit,
+  jamais en haut ni près de la ligne de départ.
+- Ils rampent **sur la piste**, le long des murs, en ondulant : allers-retours, avec de petites incursions vers le milieu.
+  Leurs déplacements sont calculés à partir de l'horloge de la course : identiques sur tous les écrans.
+- Les percuter fait rebondir la moto et lui fait perdre environ 70 % de sa vitesse, comme un crabe.
+- 1 point de vie : un seul tir suffit. Ils reviennent 15 s plus tard. Points verts ou ocre sur la mini-carte.
+- Les tigres restent du décor, et Ganesh n'est jamais touché. Réglages : constante `SERPENTS`.
 
 ## Véhicules
 
 Chaque joueur choisit le sien (dans **🎨 Personnaliser**, ou sur l'écran de fin avant de rejouer) :
 
-| Véhicule | Taille | Poids | Accélération | Vitesse de pointe | Maniabilité | Munitions par boîte | Munitions max |
-|---|---|---|---|---|---|---|---|
-| **Léger** | petite (−15 %) | faible | élevée | un peu plus basse que le Moyen | très bonne | 1 | 4 |
-| **Moyen** | la moto d'origine +10 % | moyen | moyenne | moyenne | bonne | 2 | 6 |
-| **Lourd** | grande (+25 %) | élevé | faible | un peu plus haute | presque celle du Moyen | 4 | 10 |
+| Véhicule | Taille | Poids | Accélération | Vitesse de pointe | Maniabilité | Rafale | Missile | Bombe |
+|---|---|---|---|---|---|---|---|---|
+| **Léger** | petite (−15 %) | faible | élevée | un peu plus basse que le Moyen | très bonne | 3 tirs | 1 | 1 |
+| **Moyen** | la moto d'origine +10 % | moyen | moyenne | moyenne | bonne | 5 tirs | 1 | 2 |
+| **Lourd** | grande (+25 %) | élevé | faible | un peu plus haute | presque celle du Moyen | 7 tirs | 2 | 3 |
 
 - Les trois sont équilibrés : sur un tour seul (sans adversaire ni tir), leurs temps restent à moins de 3 % d'écart
   sur chaque circuit. Le Léger gagne dans les virages et les relances, le Lourd en ligne droite.
@@ -110,43 +127,66 @@ Chaque joueur choisit le sien (dans **🎨 Personnaliser**, ou sur l'écran de f
 - La taille compte pour le dessin **et** les collisions (murs, autres motos, projectiles) : un Lourd est plus facile à toucher.
 - Dans les chocs, c'est la quantité de mouvement (poids × vitesse) qui compte : un Lourd lancé éjecte un Léger,
   un Léger fait à peine bouger un Lourd.
-- Le boost (+100 % de la vitesse de croisière), le frottement contre les murs et le ralentissement après un tir reçu
-  fonctionnent de la même façon pour les trois.
+- Le boost (+100 % de la vitesse de croisière), le frottement contre les murs et la toupie après un coup reçu
+  fonctionnent de la même façon pour les trois. Les trois dernières colonnes : nombre d'utilisations de chaque pouvoir.
 - Toutes les valeurs sont dans le tableau `VEHICULES` en haut du script.
 
 ## Commandes
 
-| Touche | Action |
-|---|---|
-| ← → | tourner |
-| ↑ | accélérer |
-| ↓ | freiner |
-| Espace | boost (jauge qui se recharge) |
-| **D** | **tirer** |
-| Échap | quitter la partie |
+Deux jeux de contrôles au choix dans **🎨 Personnaliser → Contrôles** (choix personnel, retenu par le navigateur) :
+
+| Action | Flèches | ZQSD |
+|---|---|---|
+| tourner | ← → | Q D |
+| accélérer | ↑ | Z |
+| freiner | ↓ | S |
+| boost (jauge qui se recharge) | Espace | Espace |
+| **utiliser son pouvoir** | **E** | **E** |
+| quitter la partie | Échap | Échap |
+
+En ZQSD, ce sont les touches physiques qui comptent : sur un clavier QWERTY, ce sont W A S D.
 
 - Les murs ralentissent (d'autant plus qu'on va vite). Les motos se percutent (toutes entre elles) : celle qui a le plus d'élan pousse l'autre.
-- **Boîtes de munitions** (jaunes) : passer dessus donne des munitions selon le véhicule
-  (Léger 1, max 4 · Moyen 2, max 6 · Lourd 4, max 10), seulement ce qui manque pour atteindre le maximum. Une boîte prise réapparaît 8 secondes plus tard.
+- **Caisses bonus** (caisses néon jaunes marquées « ? ») : passer dessus donne un pouvoir au hasard (petite roulette
+  dans le HUD). Un seul pouvoir à la fois : si tu en as déjà un, la caisse reste en place. Une caisse prise réapparaît 8 secondes plus tard.
 - **Tours** : un tour ne compte que si on fait vraiment le tour du circuit (couper ou faire des allers-retours
   sur la ligne ne sert à rien). Un message « Tour 3/5 » puis « Dernier tour ! » s'affiche au passage de la ligne.
-- **Tir** (touche D) : le projectile part droit devant. Il peut toucher n'importe quel adversaire : boum, sa vitesse est divisée par deux pendant 1,5 s,
-  puis il est immunisé 2 s (sa moto clignote).
+
+## Pouvoirs
+
+Le HUD affiche ton pouvoir et le nombre d'utilisations restantes (voir le tableau des véhicules).
+
+- **Rafale** : des tirs plus rapides qu'une moto en boost. Maintiens **E** pour tirer en continu (environ 8 tirs par seconde),
+  un appui court tire un seul coup.
+- **Missile** : il vise l'adversaire le plus proche devant toi (juste devant au classement). Il part toujours vers l'avant :
+  si tu es premier, il n'a pas de cible et file tout droit.
+  Il suit la piste puis fonce sur sa cible ; plus rapide qu'une moto en boost, mais il tourne mal et peut rater un
+  virage serré. Il explose contre les murs, rochers, crabes et serpents, et s'éteint au bout de 5 s. La cible est
+  prévenue par une alerte « ⚠ MISSILE EN APPROCHE ». En solo, il part tout droit.
+- **Bombe** : une mine néon clignotante posée derrière toi. Elle reste en place, même au tour suivant, jusqu'à ce
+  qu'une moto passe dessus (toi aussi, sauf pendant les 1,5 s qui suivent la pose). Son onde de choc touche toutes
+  les motos dans le rayon, tue crabes et serpents et brise les rochers. 6 bombes au plus sur le circuit :
+  au-delà, la plus ancienne disparaît.
+- **Touché** (rafale, missile ou onde de choc) : la moto s'arrête net et part en toupie (2 tours en 1 s, sans contrôle),
+  puis repart de l'arrêt dans sa direction d'origine. Elle est ensuite immunisée 2 s (elle clignote).
+- Réglages (utilisations, probabilités des caisses, vitesses, rayons, durées) : constante `POUVOIRS` en haut du script.
 
 ## Couleurs
 
-- **🎨 Personnaliser** (accueil, écran solo, salon) : 8 couleurs néon au choix (cyan, orange, rouge, rose, violet, bleu, jaune, blanc),
+- **🎨 Personnaliser** (accueil, écran solo, salon) : 7 couleurs néon au choix (cyan, orange, rouge, rose, violet, bleu, blanc),
   avec un aperçu de ton véhicule. La couleur s'applique à la moto, à la traînée, aux projectiles, au HUD et à la mini-carte.
   Elle est envoyée aux autres joueurs et retenue par le navigateur.
 - Si plusieurs joueurs ont la même couleur, celui qui l'a prise en premier la garde ; celui qui l'a prise en dernier
   reçoit automatiquement une autre couleur libre (un petit message l'indique dans le salon, en direct).
 - Couleurs exclusives : le pseudo **Appu** roule en vert néon (le vert n'est disponible pour personne d'autre),
-  le pseudo **PD** roule en arc-en-ciel (moto, traînée, projectiles et pastille qui changent de couleur en continu).
+  le pseudo **PD** roule en arc-en-ciel (moto, traînée, projectiles et pastille qui changent de couleur en continu),
+  le pseudo **Anaëlle** (exactement, accents compris ; majuscules et espaces autour sans importance) roule en jaune fluo
+  très lumineux avec un halo (le jaune n'est disponible pour personne d'autre ; « Anaelle » ou « Anaël » ne suffisent pas).
   Si deux joueurs prennent le même pseudo exclusif, seul celui qui l'a pris en premier garde la couleur spéciale.
 
 ## Réglages et dépannage
 
-- Tous les réglages (véhicules, boost, murs, poussée, munitions, tir, ralentissement, tours, réseau) sont des constantes en haut du script dans `index.html`.
+- Tous les réglages (véhicules, boost, murs, poussée, pouvoirs, toupie, ennemis, serpents, tours, réseau) sont des constantes regroupées en haut du script dans `index.html`.
 - **Réglages test → Taille des motos** (80 % à 150 %) : agrandit ou réduit tous les véhicules, dessin et collisions compris.
   En multijoueur, c'est la valeur du créateur de la partie qui s'applique à tous les joueurs. La dernière valeur est retenue par le navigateur.
 - **Test de latence** : *Réglages test → Debug : simuler 300 ms de latence*, ou ajoute `?lag=300` à l'adresse.

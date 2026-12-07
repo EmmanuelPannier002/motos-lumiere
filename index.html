@@ -156,6 +156,11 @@
   .circuit-carte:disabled { opacity: 0.45; }
   .circuit-carte.choisi:disabled { opacity: 1; }
   .joueurs-salon canvas { flex: none; }
+  .segments { display: flex; gap: 8px; }
+  .segments button { flex: 1; margin: 0; padding: 8px 6px; background: #070a18; color: var(--texte); border: 1px solid #2b3360;
+    box-shadow: none; font-size: 14px; }
+  .segments button small { display: block; font-size: 11px; font-weight: 400; color: var(--gris); margin-top: 2px; }
+  .segments button.choisi { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.3); }
   #panneau-perso { background: rgba(2, 3, 8, 0.8); overflow: auto; z-index: 10; }
   #panneau-perso .carte { margin: auto 0; }
 
@@ -209,18 +214,26 @@
     <details>
       <summary>Commandes</summary>
       <ul>
-        <li><kbd>←</kbd> <kbd>→</kbd> tourner, <kbd>↑</kbd> accélérer, <kbd>↓</kbd> freiner</li>
+        <li id="aide-direction"></li>
         <li><kbd>Espace</kbd> boost (jauge qui se recharge)</li>
-        <li><kbd>D</kbd> tirer (munitions dans les boîtes jaunes : Léger 1 par boîte, 4 max · Moyen 2, 6 max · Lourd 4, 10 max)</li>
+        <li><kbd>E</kbd> utiliser son pouvoir. Les <b>caisses bonus</b> « ? » donnent au hasard un pouvoir (un seul à la fois) :
+          <b>rafale</b> (maintiens E pour tirer en continu), <b>missile</b> à tête chercheuse (vise l'adversaire juste devant toi),
+          <b>bombe</b> posée derrière toi (elle reste sur la piste jusqu'à ce que quelqu'un passe dessus, toi compris).
+          Utilisations : Léger 3 tirs / 1 missile / 1 bombe · Moyen 5 / 1 / 2 · Lourd 7 / 2 / 3.</li>
+        <li>Touché par un tir, un missile ou une onde de choc : arrêt net et toupie pendant 1 s, puis 2 s d'immunité.
+          Le choix des touches (Flèches ou ZQSD) se fait dans <b>🎨 Personnaliser</b>.</li>
         <li><kbd>Échap</kbd> quitter la course, ou revenir à l'écran précédent ; <kbd>Entrée</kbd> valider</li>
-        <li>Course de 1 à 9 tours : le meilleur temps total gagne. Un tir réussi divise la vitesse de l'adversaire touché par deux pendant 1,5 s.</li>
+        <li>Course de 1 à 9 tours : le meilleur temps total gagne.</li>
         <li><b>Multijoueur (2 à 4)</b> : crée une partie et envoie le lien ou le code. Dans le salon, chacun personnalise sa moto
           puis clique sur <b>Prêt</b> ; le créateur choisit circuit et tours, puis <b>Lance la course</b>. Après l'arrivée du premier,
           les autres ont 30 s pour finir (sinon « Non classé »).</li>
         <li>Véhicules : <b>Léger</b> (petit, nerveux, très maniable, un peu moins rapide, se fait bousculer), <b>Moyen</b> (équilibré),
           <b>Lourd</b> (grand, lent à démarrer, un peu plus rapide, pousse fort, mais plus facile à toucher)</li>
         <li><b>Lune Rouge</b> : fonce dans les rochers pour les briser (un Lourd y arrive facilement, un Moyen lancé aussi,
-          un Léger seulement en boost), sinon ils t'arrêtent net. Évite les crabes géants : ils te renvoient en arrière.</li>
+          un Léger seulement en boost), sinon ils t'arrêtent net. Évite les crabes géants : ils te renvoient en arrière
+          (3 tirs, un missile ou une bombe pour en venir à bout ; ils reviennent 15 s plus tard).</li>
+        <li><b>मेरी छोटी शेरनी</b> : des serpents rampent sur la piste le long des murs ; les percuter te ralentit fortement.
+          Un seul tir suffit à les chasser (ils reviennent 15 s plus tard).</li>
       </ul>
     </details>
 
@@ -339,6 +352,11 @@
     <div id="perso-couleurs" class="pastilles"></div>
     <p id="perso-special" class="perso-special cache"></p>
     <div id="perso-nom" class="perso-nom"></div>
+    <label>Contrôles <span class="aide">(choix personnel, retenu par ton navigateur)</span></label>
+    <div class="segments" id="choix-controles">
+      <button type="button" data-ctrl="fleches"><b>Flèches</b><small>↑ ↓ ← → · Espace · E</small></button>
+      <button type="button" data-ctrl="zqsd"><b>ZQSD</b><small>Z S Q D · Espace · E</small></button>
+    </div>
     <button id="btn-perso-ok" class="gros">OK</button>
   </div>
 </div>
@@ -417,16 +435,16 @@ const PAS_GRILLE             = 36;    // recul de chaque place par rapport à la
 //  acceleration : px/s² sous ↑
 //  croisiere    : vitesse de pointe sans boost (px/s) ; le boost ajoute +100 % de cette vitesse
 //  rotation     : vitesse de rotation (rad/s), c'est la maniabilité
-//  munitionsParBoite / munitionsMax : ce que donne une boîte et la réserve maximale
+//  (nombre d'utilisations des pouvoirs selon le véhicule : voir POUVOIRS.USAGES)
 //  Équilibrage : sur un tour sans adversaire, les trois font des temps proches (moins de 3 % d'écart).
 const TAILLE_MOYEN = 1.10;             // le Moyen = la moto d'origine agrandie de 10 %
 const VEHICULES = {
-  leger: { nom: 'Léger', rayon: RAYON_MOTO * TAILLE_MOYEN * 0.85, poids: 0.6, acceleration: 300, croisiere: 335, rotation: 2.8, 
-           munitionsParBoite: 1, munitionsMax: 4, description: 'agile, nerveux' },
+  leger: { nom: 'Léger', rayon: RAYON_MOTO * TAILLE_MOYEN * 0.85, poids: 0.6, acceleration: 300, croisiere: 335, rotation: 2.8,
+           description: 'agile, nerveux' },
   moyen: { nom: 'Moyen', rayon: RAYON_MOTO * TAILLE_MOYEN,        poids: 1.0, acceleration: 240, croisiere: 360, rotation: 2.7,
-           munitionsParBoite: 2, munitionsMax: 6, description: 'équilibré' },
+           description: 'équilibré' },
   lourd: { nom: 'Lourd', rayon: RAYON_MOTO * TAILLE_MOYEN * 1.25, poids: 2.2, acceleration: 220, croisiere: 380, rotation: 2.65,
-           munitionsParBoite: 4, munitionsMax: 10, description: 'massif, rapide' },
+           description: 'massif, rapide' },
 };
 const VEHICULE_DEFAUT = 'moyen';
 // Réglage test « Taille des motos » (en %), appliqué à tous les véhicules par-dessus leur taille
@@ -436,17 +454,61 @@ const TAILLE_GLOBALE_MIN = 80, TAILLE_GLOBALE_MAX = 150, TAILLE_GLOBALE_PAS = 5;
 const TOURS_MIN = 1, TOURS_MAX = 9;
 const DUREE_ANNONCE_TOUR_MS = 1800;   // durée du message « Tour 3/5 » / « Dernier tour ! »
 
-// --- Munitions et tir ---
-// (munitions par boîte et réserve maximale : propres à chaque véhicule, voir VEHICULES)
-const REAPPARITION_BOITE_MS   = 8000;  // une boîte prise revient au bout de 8 s
-const RAYON_PRISE_BOITE       = 28;    // distance à laquelle on ramasse une boîte
+// --- Caisses bonus et pouvoirs ---
+// Une caisse donne au hasard un pouvoir (on n'en porte qu'un à la fois), utilisable avec E.
+const REAPPARITION_BOITE_MS   = 8000;  // une caisse prise revient au bout de 8 s
+const RAYON_PRISE_BOITE       = 28;    // distance à laquelle on ramasse une caisse
+const POUVOIRS = {
+  // Nombre d'utilisations selon le véhicule
+  USAGES: {
+    rafale:  { leger: 3, moyen: 5, lourd: 7 },
+    missile: { leger: 1, moyen: 1, lourd: 2 },
+    bombe:   { leger: 1, moyen: 2, lourd: 3 },
+  },
+  PROBABILITES: { rafale: 1, missile: 1, bombe: 1 },   // poids relatifs du tirage (égaux = 1/3 chacun)
+  DUREE_ROULETTE_MS: 650,        // petite animation de tirage quand on prend une caisse
+  // Rafale
+  CADENCE_RAFALE_MS: 120,        // E maintenu : un tir toutes les 0,12 s
+  // Missile à tête chercheuse
+  VITESSE_MISSILE: 940,          // px/s (une moto en plein boost : 670 à 760)
+  ROTATION_MISSILE: 3.4,         // rad/s : rayon de virage ≈ 275 px, il peut rater les virages serrés
+  ACCROCHE_MISSILE: 340,         // en dessous de cette distance, il fonce droit sur sa cible (sinon il suit la piste)
+  DUREE_VIE_MISSILE_MS: 5000,
+  RAYON_MISSILE: 8,
+  // Bombe
+  RAYON_BOMBE: 12,               // distance de déclenchement (en plus du rayon de la moto)
+  RAYON_ONDE: 150,               // rayon de l'onde de choc
+  ARMEMENT_BOMBE_MS: 1500,       // le poseur ne la déclenche pas pendant 1,5 s
+  BOMBES_MAX: 6,                 // au-delà, la plus ancienne disparaît
+  DUREE_ONDE_MS: 450,            // animation de l'onde
+};
 const VITESSE_PROJECTILE      = VITESSE_MAX * 2; // 1440 px/s : 2 × une moto en plein boost
-const DUREE_VIE_PROJECTILE_MS = 2000;  // le projectile disparaît au bout de 2 s
+const DUREE_VIE_PROJECTILE_MS = 2000;  // un tir de rafale disparaît au bout de 2 s
 const RAYON_PROJECTILE        = 5;
-const DELAI_ENTRE_TIRS_MS     = 400;   // délai minimal entre deux tirs
-const FACTEUR_RALENTI         = 0.5;   // vitesse divisée par deux quand on est touché…
-const DUREE_RALENTI_MS        = 1500;  // …pendant 1,5 s (boost compris)
+// Touché (rafale, missile, onde de choc) : arrêt net, toupie, puis immunité
+const DUREE_TOUPIE_MS         = 1000;  // la moto tourne sur elle-même, sans contrôle…
+const TOURS_TOUPIE            = 2;     // …environ 2 tours en 1 s, puis repart de l'arrêt dans sa direction d'origine
 const DUREE_IMMUNITE_MS       = 2000;  // puis 2 s d'immunité (la moto clignote)
+
+// --- Ennemis destructibles (crabes de Lune Rouge, serpents de मेरी छोटी शेरनी) ---
+// Un tir de rafale enlève 1 point de vie ; un missile ou une onde de choc tue en un coup.
+const ENNEMIS = {
+  PV_CRABE: 3,
+  PV_SERPENT: 1,
+  REAPPARITION_MS: 15000,        // un ennemi tué revient 15 s plus tard (horloge commune)
+};
+const SERPENTS = {
+  VITESSE: 72,                   // px/s
+  RAYON: 11,                     // épaisseur du corps (collision)
+  NB_ANNEAUX: 16,                // anneaux du corps (le corps suit exactement le trajet de la tête)
+  ECART_ANNEAUX_MS: 95,          // décalage dans le temps entre deux anneaux
+  AMPLITUDE_ONDULATION: 9,       // px
+  LONGUEUR_ONDE: 70,             // px
+  MARGE_MUR: 28,                 // distance au mur quand il le longe
+  PERTE: 0.7,                    // la moto perd 70 % de sa vitesse en le percutant
+  REBOND_MAX: 400,
+  CYCLE_MS: 180000,
+};
 
 // --- Pièges du circuit « Lune Rouge » (emplacements des rochers et zones des crabes : voir CIRCUITS) ---
 const PIEGES = {
@@ -480,16 +542,18 @@ const TRAINEE_DUREE    = 0.7;         // s, la traînée s'estompe vite
 const TRAINEE_OPACITE  = 0.22;        // opacité maximale (très discrète)
 const TRAINEE_EPAISSEUR = 3;
 const COULEURS = ['#00f0ff', '#ff8a1f', '#ff5cc8', '#a96bff']; // par défaut, dans l'ordre d'arrivée : cyan, orange, rose, violet
-// Couleurs proposées dans « Personnaliser » (aucun vert : il est réservé au pseudo Appu)
+// Couleurs proposées dans « Personnaliser » (ni vert ni jaune : réservés aux pseudos Appu et Anaëlle)
 const COULEURS_PERSO = [
   { id: 'cyan', nom: 'cyan', c: '#00f0ff' }, { id: 'orange', nom: 'orange', c: '#ff8a1f' },
   { id: 'rouge', nom: 'rouge', c: '#ff3b3b' }, { id: 'rose', nom: 'rose', c: '#ff5cc8' },
   { id: 'violet', nom: 'violet', c: '#a96bff' }, { id: 'bleu', nom: 'bleu', c: '#3d7dff' },
-  { id: 'jaune', nom: 'jaune', c: '#fff35a' }, { id: 'blanc', nom: 'blanc', c: '#f4f6ff' },
+  { id: 'blanc', nom: 'blanc', c: '#f4f6ff' },
 ];
 const VERT_APPU = '#39ff14';             // couleur exclusive du pseudo « Appu »
 const PSEUDO_VERT = 'appu';
 const PSEUDO_ARC = 'pd';                 // pseudo « PD » : moto arc-en-ciel
+const JAUNE_ANAELLE = '#f2ff00';         // couleur exclusive du pseudo « Anaëlle » : jaune fluo, avec un halo
+const PSEUDO_JAUNE = 'ana\u00eblle';    // comparé après normalisation NFC (le « ë » tapé d'une façon ou d'une autre)
 const ARC_EN_CIEL = 'arc-en-ciel';
 const COULEUR_BOITE = '#ffe14d';
 
@@ -542,7 +606,7 @@ function genererCoeur() {
 //  - points   : la ligne centrale (lissée en spline si lissage = true)
 //  - largeur  : largeur de la piste
 //  - depart   : position de la ligne de départ/arrivée et angle (en radians) du sens de course
-//  - boites   : emplacements des boîtes de munitions : s = position le long du tour (0 à 1),
+//  - boites   : emplacements des caisses bonus : s = position le long du tour (0 à 1),
 //               lat = décalage latéral par rapport au centre de la piste (px)
 const CIRCUITS = [
   {
@@ -599,6 +663,12 @@ const CIRCUITS = [
     boites: [
       { s: 0.08, lat: -30 }, { s: 0.2, lat: 30 }, { s: 0.33, lat: 0 }, { s: 0.46, lat: -25 },
       { s: 0.58, lat: 25 }, { s: 0.71, lat: 0 }, { s: 0.85, lat: -30 },
+    ],
+    // Serpents : 2 sur le côté droit (grande courbe rapide), 2 sur le côté gauche (courbe du retour).
+    // Jamais en haut (virages enchaînés) ni sur la ligne de départ. mur = côté de la piste qu'il longe.
+    serpents: [
+      { s: 0.268, long: 300, mur: 1, teinte: 'vert' }, { s: 0.335, long: 300, mur: -1, teinte: 'ocre' },
+      { s: 0.815, long: 300, mur: -1, teinte: 'ocre' }, { s: 0.875, long: 300, mur: 1, teinte: 'vert' },
     ],
   },
   {
@@ -706,6 +776,7 @@ function construireCircuit(def) {
     return { x: p.x + Math.sin(p.a) * r.lat, y: p.y - Math.cos(p.a) * r.lat, graine: c.graine + 101 * (i + 1) };
   });
   c.crabes = (def.crabes || []).map((cr, i) => construireCrabe(c, cr, c.graine + 7919 * (i + 1)));
+  c.serpents = (def.serpents || []).map((sp, i) => construireSerpent(c, sp, c.graine + 4421 * (i + 1)));
   return c;
 }
 
@@ -1601,7 +1672,7 @@ const COEURS = {
   NB_NUAGES: 12, NB_BALLONS: 28, NB_MONTANTS: 80,
   SOL: '#57184a',
 };
-// Uniquement des roses, rouges, blancs et pourpres (jamais le jaune des boîtes de munitions)
+// Uniquement des roses, rouges, blancs et pourpres (jamais le jaune des caisses bonus)
 const TEINTES_COEUR = ['#ff5c9a', '#ff2d6f', '#ff8fbf', '#d4246a', '#ffd1e6', '#b8327a', '#9b30a8', '#ffffff'];
 
 // Tracé d'un cœur centré en (0, 0), pointe vers le bas, « s » ≈ demi-largeur
@@ -2276,12 +2347,69 @@ function positionCrabe(cr, tc) {
   return { x: p.x, y: p.y, a: e.face, marche: e.marche, pas: e.marche ? (t - e.t0) / 1000 : 0 };
 }
 
-// Rochers de la course en cours : cassé (horodatage synchronisé) puis réapparition 15 s plus tard
-function initialiserPieges() {
-  jeu.rochers = (Circuit.rochers || []).map((r) => ({ x: r.x, y: r.y, r: PIEGES.RAYON_ROCHER, graine: r.graine,
-    casse: null, solide: true, apparition: -1e9 }));
-  jeu.crabesPos = (Circuit.crabes || []).map((cr) => positionCrabe(cr, -1));
-  jeu.crabesLeve = (Circuit.crabes || []).map(() => -1e9);
+
+// --- Serpents (circuit « tigre ») : ils rampent SUR la piste, le long d'un mur, avec des allers-retours et de petites
+// incursions vers le milieu. Trajet tiré au sort avec une graine fixe et calé sur l'horloge commune : identique chez tous.
+// Le corps suit exactement le trajet de la tête (chaque anneau = la position de la tête un peu plus tôt).
+function construireSerpent(c, def, graine) {
+  const borne = (v, a, b) => v < a ? a : v > b ? b : v;
+  const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+  const rnd = aleaGraine(graine), demi = c.largeur / 2, s0 = def.s * c.L, ds = def.long / 2;
+  const latMur = def.mur * (demi - SERPENTS.MARGE_MUR), latMax = demi - SERPENTS.RAYON;
+  const pas = 8, debut = s0 - ds - 80, ech = [];
+  for (let s = debut; s <= s0 + ds + 80; s += pas) ech.push(pointSur(c, s));
+  const versMonde = (s, l) => {
+    const u = borne((s - debut) / pas, 0, ech.length - 1.001), i = Math.floor(u), f = u - i, p = ech[i], q = ech[i + 1];
+    const a = p.a + angleDiff(q.a, p.a) * f, x = p.x + (q.x - p.x) * f, y = p.y + (q.y - p.y) * f;
+    l = borne(l, -latMax, latMax);
+    return { x: x + Math.sin(a) * l, y: y - Math.cos(a) * l };
+  };
+  // Points de passage (s, lat) : longer le mur, ou faire une petite incursion vers le milieu puis revenir
+  const pts = [{ s: s0 + (rnd() - 0.5) * ds, l: latMur }];
+  let sens = rnd() < 0.5 ? 1 : -1, t = 0;
+  const dist = (a, b) => { const p = versMonde(a.s, a.l), q = versMonde(b.s, b.l); return Math.hypot(q.x - p.x, q.y - p.y); };
+  while (t < SERPENTS.CYCLE_MS) {
+    const der = pts[pts.length - 1];
+    let s1 = der.s + sens * (50 + rnd() * 90);
+    if (s1 > s0 + ds || s1 < s0 - ds) { sens = -sens; s1 = der.s + sens * (50 + rnd() * 90); }   // aller-retour
+    const incursion = rnd() < 0.3;
+    const nouveau = { s: s1, l: incursion ? def.mur * demi * (0.05 + rnd() * 0.3) : latMur + def.mur * (rnd() - 0.5) * 8 };
+    t += dist(der, nouveau) / SERPENTS.VITESSE * 1000;
+    pts.push(nouveau);
+    if (incursion) {                                       // puis il retourne vers son mur
+      const retour = { s: s1 + sens * (40 + rnd() * 50), l: latMur };
+      if (retour.s > s0 + ds || retour.s < s0 - ds) retour.s = s1 - sens * 40;
+      t += dist(nouveau, retour) / SERPENTS.VITESSE * 1000; pts.push(retour);
+    }
+  }
+  // Boucle fermée : on revient au départ ; temps de chaque point selon la distance (vitesse constante)
+  pts.push({ s: pts[0].s, l: pts[0].l });
+  const temps = [0];
+  for (let i = 1; i < pts.length; i++) temps.push(temps[i - 1] + Math.max(1, dist(pts[i - 1], pts[i])) / SERPENTS.VITESSE * 1000);
+  const T = temps[temps.length - 1], n = pts.length - 1;
+  // Position de la tête au temps t (spline de Catmull-Rom sur les points de passage, cyclique)
+  const base = (tt) => {
+    tt = ((tt % T) + T) % T;
+    let lo = 0, hi = n - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (temps[mid] <= tt) lo = mid; else hi = mid - 1; }
+    const f = (tt - temps[lo]) / (temps[lo + 1] - temps[lo]);
+    const P = (k) => pts[((k % n) + n) % n];
+    const p0 = P(lo - 1), p1 = P(lo), p2 = P(lo + 1), p3 = P(lo + 2);
+    const cr = (a, b, c2, d) => 0.5 * (2 * b + (-a + c2) * f + (2 * a - 5 * b + 4 * c2 - d) * f * f + (-a + 3 * b - 3 * c2 + d) * f * f * f);
+    return versMonde(cr(p0.s, p1.s, p2.s, p3.s), cr(p0.l, p1.l, p2.l, p3.l));
+  };
+  // Ondulation : décalage perpendiculaire à la marche, fixe dans le monde (le corps ondule en suivant la tête)
+  const tete = (tt) => {
+    const p = base(tt), q = base(tt + 40), a = Math.atan2(q.y - p.y, q.x - p.x);
+    const o = SERPENTS.AMPLITUDE_ONDULATION * Math.sin(SERPENTS.VITESSE * tt / 1000 * 2 * Math.PI / SERPENTS.LONGUEUR_ONDE);
+    return { x: p.x - Math.sin(a) * o, y: p.y + Math.cos(a) * o, a };
+  };
+  return { tete, T, rayon: SERPENTS.RAYON, teinte: def.teinte || 'vert', graine };
+}
+function positionSerpent(sp, tc) {
+  const t = Math.max(0, tc), corps = [];
+  for (let k = 0; k < SERPENTS.NB_ANNEAUX; k++) corps.push(sp.tete(t - k * SERPENTS.ECART_ANNEAUX_MS));
+  return { x: corps[0].x, y: corps[0].y, a: corps[0].a, corps };
 }
 
 function casserRocher(i, tc, now, parMoi) {
@@ -2304,7 +2432,69 @@ function casserRocher(i, tc, now, parMoi) {
   }
 }
 
-// À chaque pas : position des crabes, réapparition des rochers, chocs de MA moto
+// Pièges et ennemis de la course en cours. Rochers : cassés (horodatage synchronisé) puis réapparition 15 s plus tard.
+// Ennemis destructibles (crabes puis serpents) : points de vie, mort, réapparition 15 s plus tard (horloge commune).
+function initialiserPieges() {
+  jeu.rochers = (Circuit.rochers || []).map((r) => ({ x: r.x, y: r.y, r: PIEGES.RAYON_ROCHER, graine: r.graine,
+    casse: null, solide: true, apparition: -1e9 }));
+  jeu.crabesPos = (Circuit.crabes || []).map((cr) => positionCrabe(cr, -1));
+  jeu.crabesLeve = (Circuit.crabes || []).map(() => -1e9);
+  jeu.serpentsPos = (Circuit.serpents || []).map((sp) => positionSerpent(sp, -1));
+  jeu.ennemis = [
+    ...(Circuit.crabes || []).map((cr, i) => ({ type: 'crabe', i, pvMax: ENNEMIS.PV_CRABE })),
+    ...(Circuit.serpents || []).map((sp, i) => ({ type: 'serpent', i, pvMax: ENNEMIS.PV_SERPENT })),
+  ].map((e) => ({ ...e, pv: e.pvMax, mort: null, vivantDepuis: -1e9, apparition: -1e9, toucheA: -1e9 }));
+  jeu.bombes = []; jeu.bombesFinies = new Set(); jeu.missiles = []; jeu.ondes = [];
+}
+
+const ennemiVivant = (e) => e.mort === null;
+const positionEnnemi = (e) => e.type === 'crabe' ? jeu.crabesPos[e.i] : jeu.serpentsPos[e.i];
+// Cercles de collision d'un ennemi : le corps du crabe, ou un anneau sur deux du serpent
+function cerclesEnnemi(e) {
+  const p = positionEnnemi(e);
+  if (!p) return [];
+  if (e.type === 'crabe') return [{ x: p.x, y: p.y, r: Circuit.crabes[e.i].rayon }];
+  const out = [];
+  for (let k = 0; k < p.corps.length; k += 2) out.push({ x: p.corps[k].x, y: p.corps[k].y, r: SERPENTS.RAYON });
+  return out;
+}
+// Ce qui arrête un tir ou un missile : rocher solide ou ennemi vivant ({ rocher: i } ou { ennemi: i })
+function obstacleEn(x, y, ray) {
+  for (let i = 0; i < jeu.rochers.length; i++) {
+    const r = jeu.rochers[i];
+    if (r.solide && Math.hypot(x - r.x, y - r.y) < r.r + ray) return { rocher: i };
+  }
+  for (let i = 0; i < jeu.ennemis.length; i++) {
+    if (!ennemiVivant(jeu.ennemis[i])) continue;
+    for (const c of cerclesEnnemi(jeu.ennemis[i])) if (Math.hypot(x - c.x, y - c.y) < c.r + ray) return { ennemi: i };
+  }
+  return null;
+}
+
+// Dégâts sur un ennemi. Le créateur de la partie fait autorité sur les points de vie : un invité lui signale
+// sa touche ; lui applique et diffuse dégâts, mort et heure de mort (la réapparition s'en déduit). En solo : local.
+function toucherEnnemi(i, degats) {
+  const tc = performance.now() - jeu.departA;
+  if (jeu.mode === 'multi' && !Reseau.estHote) { envoyerA(0, 'degat', { r: jeu.idCourse, e: i, n: degats, tc: Math.round(tc) }); return; }
+  appliquerDegat(i, degats, tc);
+}
+function appliquerDegat(i, n, tc) {
+  const e = jeu.ennemis[i];
+  if (!e || !ennemiVivant(e) || tc < e.vivantDepuis) return;      // déjà mort, ou touche antérieure à sa réapparition
+  const pv = Math.max(0, e.pv - n);
+  majEtatEnnemi(e, pv, pv === 0 ? tc : null, performance.now());
+  if (jeu.mode === 'multi') diffuser('ennemi', { r: jeu.idCourse, e: i, pv, mort: pv === 0 ? Math.round(tc) : -1 });
+}
+function majEtatEnnemi(e, pv, mort, now) {
+  const p = positionEnnemi(e);
+  if (mort !== null && e.mort === null) {                // mort : petite explosion, il disparaît
+    if (p) explosion(p.x, p.y, e.type === 'crabe' ? '#ff4d6d' : (Circuit.serpents[e.i].teinte === 'ocre' ? '#ffb347' : '#7dff5a'), 0.8);
+    jeu.nbEnnemisTues++;
+  } else if (pv < e.pv) e.toucheA = now;
+  e.pv = pv; e.mort = mort;
+}
+
+// À chaque pas : positions des ennemis, réapparitions, chocs de MA moto
 function majPieges(now, tc, enCourse) {
   const motos = jeu.motos;
   (Circuit.crabes || []).forEach((cr, i) => {
@@ -2312,6 +2502,13 @@ function majPieges(now, tc, enCourse) {
     jeu.crabesPos[i] = p;
     for (const m of motos) if (Math.hypot(m.x - p.x, m.y - p.y) < m.rayon + cr.rayon + 6) jeu.crabesLeve[i] = now;
   });
+  (Circuit.serpents || []).forEach((sp, i) => { jeu.serpentsPos[i] = positionSerpent(sp, tc); });
+  for (const e of jeu.ennemis) {                          // réapparition 15 s après la mort (même instant chez tous)
+    if (e.mort !== null && tc >= e.mort + ENNEMIS.REAPPARITION_MS) {
+      e.vivantDepuis = e.mort + ENNEMIS.REAPPARITION_MS;
+      e.mort = null; e.pv = e.pvMax; e.apparition = now;    // petit effet d'apparition
+    }
+  }
   for (const r of jeu.rochers) {
     if (r.solide || r.casse === null || tc < r.casse + PIEGES.REAPPARITION_ROCHER_MS) continue;
     if (motos.some((m) => Math.hypot(m.x - r.x, m.y - r.y) < m.rayon + r.r + 4)) continue;   // une moto est dessus : on attend
@@ -2339,33 +2536,27 @@ function majPieges(now, tc, enCourse) {
       m.cooldownPiege = 0.25; m.dernierChoc = now; m.contactMur = 0.15;
     }
   });
-  (Circuit.crabes || []).forEach((cr, i) => {
-    const p = jeu.crabesPos[i], dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy), dMin = m.rayon + cr.rayon;
-    if (d >= dMin) return;
-    const nx = d > 1e-3 ? dx / d : -Math.cos(m.a), ny = d > 1e-3 ? dy / d : -Math.sin(m.a);
-    m.x = p.x + nx * dMin; m.y = p.y + ny * dMin;                 // le crabe ne bouge pas : c'est la moto qui rebondit
-    if (m.cooldownPiege <= 0) {
-      const v0 = m.v;
-      m.v *= 1 - PIEGES.PERTE_CRABE;
-      const k = Math.min(PIEGES.REBOND_CRABE_MAX, 120 + v0 * 0.55);
-      m.kx += nx * k; m.ky += ny * k;
-      m.cooldownPiege = 0.4; m.dernierChoc = now;
-      jeu.nbChocsCrabes++;
-      etincelles(m.x - nx * m.rayon, m.y - ny * m.rayon, '#ff4d6d', 8, 160);
+  // Crabes et serpents vivants : obstacles. La moto rebondit et perd environ 70 % de sa vitesse.
+  for (const e of jeu.ennemis) {
+    if (!ennemiVivant(e)) continue;
+    let choc = null;
+    for (const c of cerclesEnnemi(e)) {
+      const d = Math.hypot(m.x - c.x, m.y - c.y);
+      if (d < m.rayon + c.r && (!choc || d < choc.d)) choc = { c, d };
     }
-  });
-}
-
-// Les rochers et les crabes arrêtent les projectiles
-function projectileArrete(p) {
-  for (const r of jeu.rochers) if (r.solide && Math.hypot(p.x - r.x, p.y - r.y) < r.r + RAYON_PROJECTILE) {
-    etincelles(p.x, p.y, '#d8c2b8', 7, 140); return true;
+    if (!choc) continue;
+    const { c, d } = choc, dMin = m.rayon + c.r;
+    const nx = d > 1e-3 ? (m.x - c.x) / d : -Math.cos(m.a), ny = d > 1e-3 ? (m.y - c.y) / d : -Math.sin(m.a);
+    m.x = c.x + nx * dMin; m.y = c.y + ny * dMin;           // l'ennemi ne bouge pas : c'est la moto qui rebondit
+    if (m.cooldownPiege > 0) continue;
+    const crabe = e.type === 'crabe', v0 = m.v;
+    m.v *= 1 - (crabe ? PIEGES.PERTE_CRABE : SERPENTS.PERTE);
+    const k = Math.min(crabe ? PIEGES.REBOND_CRABE_MAX : SERPENTS.REBOND_MAX, 120 + v0 * 0.55);
+    m.kx += nx * k; m.ky += ny * k;
+    m.cooldownPiege = 0.4; m.dernierChoc = now;
+    if (crabe) jeu.nbChocsCrabes++; else jeu.nbChocsSerpents++;
+    etincelles(m.x - nx * m.rayon, m.y - ny * m.rayon, crabe ? '#ff4d6d' : '#9dff6a', 8, 160);
   }
-  for (let i = 0; i < (Circuit.crabes || []).length; i++) {
-    const c = jeu.crabesPos[i];
-    if (c && Math.hypot(p.x - c.x, p.y - c.y) < Circuit.crabes[i].rayon + RAYON_PROJECTILE) { etincelles(p.x, p.y, '#ff4d6d', 8, 150); return true; }
-  }
-  return false;
 }
 
 function dessinerRocherPiege(r, now, tc) {
@@ -2456,11 +2647,27 @@ function dessinerCrabe(p, R, levee, now) {
   ctx.restore();
 }
 
-function dessinerPieges(now) {
-  if (!jeu.rochers.length && !(Circuit.crabes || []).length) return;
+function dessinerPieges(now, vue) {
+  if (!jeu.rochers.length && !jeu.ennemis.length) return;
   const tc = now - jeu.departA;
   for (const r of jeu.rochers) dessinerRocherPiege(r, now, tc);
-  (Circuit.crabes || []).forEach((cr, i) => dessinerCrabe(jeu.crabesPos[i] || positionCrabe(cr, tc), cr.rayon, jeu.crabesLeve[i], now));
+  for (const e of jeu.ennemis) {
+    if (!ennemiVivant(e)) continue;                                  // tué : il a disparu (il reviendra 15 s plus tard)
+    const p = positionEnnemi(e);
+    if (!p || (vue && !dansVue(vue, p.x, p.y, 260))) continue;
+    if (e.type === 'crabe') {
+      const cr = Circuit.crabes[e.i];
+      if (now - e.toucheA < 120) ctx.filter = 'brightness(2.2)';     // flash quand il est touché
+      dessinerCrabe(p, cr.rayon, jeu.crabesLeve[e.i], now);
+      ctx.filter = 'none';
+      if (e.pv < e.pvMax) dessinerBarreVie(p.x, p.y - cr.rayon - 26, e);
+      dessinerApparition(p.x, p.y, e, now, '#ff4d6d');
+    } else {
+      const sp = Circuit.serpents[e.i];
+      dessinerSerpent(p, sp, now, 1);
+      dessinerApparition(p.x, p.y, e, now, sp.teinte === 'ocre' ? '#ffb347' : '#7dff5a');
+    }
+  }
 }
 
 /* =====================================================================
@@ -2469,13 +2676,14 @@ function dessinerPieges(now) {
 
 const borne = (v, a, b) => v < a ? a : v > b ? b : v;
 const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
-const AUCUNE_COMMANDE = { gauche: false, droite: false, haut: false, bas: false, boost: false };
+const AUCUNE_COMMANDE = { gauche: false, droite: false, haut: false, bas: false, boost: false, pouvoir: false };
 
 function nouvelleMoto(slot, type, place = slot) {
   const m = { slot, place, x: 0, y: 0, a: 0, v: 0, w: 0, jauge: 1, fb: 0, boostActif: false,
     kx: 0, ky: 0, progres: 0, sPrec: 0, arrivee: false, contactMur: 0, cooldownChoc: 0,
     dernierChoc: -1e9, traine: [], tTraine: 0, cam: null, cooldownPiege: 0,
-    munitions: 0, dernierTir: -1e9, ralentiJusqua: 0, immuniteJusqua: 0, ralenti: false, immun: false,
+    pouvoir: null, usages: 0, rouletteJusqua: 0, dernierTir: -1e9,
+    toupieJusqua: 0, aToupie: null, immuniteJusqua: 0, toupie: false, immun: false,
     toursFaits: 0, debutTour: 0, meilleurTour: null, annonce: null };
   appliquerVehicule(m, type);
   placerSurGrille(m);
@@ -2504,7 +2712,8 @@ function placerSurGrille(m) {
   m.a = p.a; m.v = 0; m.w = 0; m.jauge = 1; m.fb = 0; m.boostActif = false;
   m.kx = 0; m.ky = 0; m.arrivee = false; m.contactMur = 0; m.cooldownChoc = 0;
   m.traine = []; m.cam = null;
-  m.munitions = 0; m.dernierTir = -1e9; m.ralentiJusqua = 0; m.immuniteJusqua = 0; m.ralenti = false; m.immun = false;
+  m.pouvoir = null; m.usages = 0; m.rouletteJusqua = 0; m.dernierTir = -1e9;   // pouvoir en stock (caisses bonus)
+  m.toupieJusqua = 0; m.aToupie = null; m.immuniteJusqua = 0; m.toupie = false; m.immun = false;
   m.toursFaits = 0; m.debutTour = 0; m.meilleurTour = null; m.annonce = null;
   const pr = projeter(m.x, m.y);
   m.sPrec = pr.s;
@@ -2513,14 +2722,21 @@ function placerSurGrille(m) {
 
 // Avance une moto d'un pas fixe dt selon les commandes.
 function avancerMoto(m, cmd, dt, maintenant) {
-  m.ralenti = maintenant < m.ralentiJusqua;
-  m.immun = !m.ralenti && maintenant < m.immuniteJusqua;
+  m.toupie = maintenant < m.toupieJusqua;
+  m.immun = !m.toupie && maintenant < m.immuniteJusqua;
+  if (m.toupie) cmd = AUCUNE_COMMANDE;          // touché : plus aucun contrôle pendant la toupie
 
   // Rotation douce et continue (un peu réduite à très basse vitesse)
   const facteurRot = ROTATION_MIN_FACTEUR + (1 - ROTATION_MIN_FACTEUR) * Math.min(1, m.v / m.croisiere);
   const sens = (cmd.droite ? 1 : 0) - (cmd.gauche ? 1 : 0);
   m.w = sens * m.rotation * facteurRot;
   m.a += m.w * dt;
+  if (m.toupie) {
+    // Toupie : environ 2 tours en 1 s (rapide au début, ralentit à la fin), sur place
+    const f = 1 - (m.toupieJusqua - maintenant) / DUREE_TOUPIE_MS, k = 1 - (1 - f) * (1 - f), aPrec = m.a;
+    m.a = m.aToupie + TOURS_TOUPIE * 2 * Math.PI * k;
+    m.w = (m.a - aPrec) / dt;
+  } else if (m.aToupie !== null) { m.a = m.aToupie; m.aToupie = null; m.w = 0; }   // repart dans sa direction d'origine
 
   // Boost : jauge qui se vide / se recharge, effet qui monte et descend progressivement
   if (m.boostActif) { if (!cmd.boost || m.jauge <= 0) m.boostActif = false; }
@@ -2528,13 +2744,14 @@ function avancerMoto(m, cmd, dt, maintenant) {
   m.jauge = m.boostActif ? Math.max(0, m.jauge - dt / DUREE_BOOST) : Math.min(1, m.jauge + dt / DUREE_RECHARGE_BOOST);
   m.fb += borne((m.boostActif ? 1 : 0) - m.fb, -RAMPE_BOOST * dt, RAMPE_BOOST * dt);
 
-  // Vitesse : on tend vers une vitesse cible (divisée par deux si on a été touché)
+  // Vitesse : on tend vers une vitesse cible (zéro pendant la toupie : arrêt net)
   const gaz = cmd.haut || m.boostActif;
-  const cible = (gaz ? m.croisiere * (1 + BONUS_BOOST * m.fb) : 0) * (m.ralenti ? FACTEUR_RALENTI : 1);
+  const cible = gaz ? m.croisiere * (1 + BONUS_BOOST * m.fb) : 0;
   const accBoost = ACCELERATION_BOOST * m.acceleration / ACCELERATION;   // boost proportionnel au véhicule
   if (cmd.bas) m.v = Math.max(0, m.v - FREINAGE * dt);
   else if (m.v < cible) m.v = Math.min(cible, m.v + (m.acceleration + accBoost * m.fb) * dt);
   else if (m.v > cible) m.v = Math.max(cible, m.v - (gaz ? DECELERATION_FIN_BOOST : DECELERATION_ROUE_LIBRE) * dt);
+  if (m.toupie) { m.v = 0; m.fb = 0; }
 
   // Déplacement (vitesse propre + poussée reçue lors d'un choc)
   m.x += (Math.cos(m.a) * m.v + m.kx) * dt;
@@ -2601,53 +2818,90 @@ function chocMotos(moi, adv) {
   jeu.nbChocs++;
 }
 
-// --- Boîtes de munitions (temps exprimés en « temps de course », synchronisé) ---
+// --- Caisses bonus (temps exprimés en « temps de course », synchronisé) ---
 const boiteVisible = (b, tc) => b.prise === null || tc >= b.prise + REAPPARITION_BOITE_MS;
+const NOMS_POUVOIRS = { rafale: 'RAFALE', missile: 'MISSILE', bombe: 'BOMBE' };
 
-function ramasserBoites(tc) {
-  const m = jeu.moi, vh = VEHICULES[m.type];
+// Tirage au sort d'un pouvoir (sur le client qui prend la caisse), selon POUVOIRS.PROBABILITES
+function tirerPouvoirAuSort() {
+  const P = POUVOIRS.PROBABILITES, total = Object.values(P).reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (const [nom, poids] of Object.entries(P)) { r -= poids; if (r < 0) return nom; }
+  return 'rafale';
+}
+
+function donnerPouvoir(m, pouvoir, now) {
+  m.pouvoir = pouvoir;
+  m.usages = POUVOIRS.USAGES[pouvoir][m.type] || 1;
+  m.rouletteJusqua = now + POUVOIRS.DUREE_ROULETTE_MS;   // petite roulette dans le HUD avant de pouvoir l'utiliser
+}
+
+function ramasserBoites(tc, now) {
+  const m = jeu.moi;
+  if (m.pouvoir) return;                                   // un seul pouvoir à la fois : la caisse reste en place
   jeu.boites.forEach((b, i) => {
-    if (m.munitions >= vh.munitionsMax || !boiteVisible(b, tc)) return; // réserve pleine : on laisse la boîte
+    if (m.pouvoir || !boiteVisible(b, tc)) return;
     if (Math.hypot(m.x - b.x, m.y - b.y) > RAYON_PRISE_BOITE - RAYON_MOTO + m.rayon) return;
-    m.munitions += Math.min(vh.munitionsParBoite, vh.munitionsMax - m.munitions);   // jamais au-delà du maximum
+    donnerPouvoir(m, tirerPouvoirAuSort(), now);
     b.prise = tc;
     jeu.nbBoites++;
-    etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
+    etincelles(b.x, b.y, COULEUR_BOITE, 12, 170);
     if (jeu.mode === 'multi') diffuser('boite', { r: jeu.idCourse, i, tc });
   });
 }
 
-// --- Projectiles ---
-function tirer(now, tc) {
+// --- Utilisation du pouvoir (touche E) ---
+// appui : E vient d'être pressée ; maintenu : E est tenue (la rafale tire en continu)
+function utiliserPouvoir(now, tc, appui, maintenu) {
   const m = jeu.moi;
-  if (now - m.dernierTir < DELAI_ENTRE_TIRS_MS) return;
-  if (m.munitions <= 0) { jeu.videJusqua = now + 700; return; }   // indicateur « VIDE »
-  m.munitions--;
+  if (!m.pouvoir) { if (appui) jeu.videJusqua = now + 700; return; }   // « AUCUN POUVOIR »
+  if (now < m.rouletteJusqua) return;
+  if (m.pouvoir === 'rafale') {
+    if (!(appui || maintenu) || now - m.dernierTir < POUVOIRS.CADENCE_RAFALE_MS) return;
+    tirerRafale(now, tc);
+  } else if (!appui) return;
+  else if (m.pouvoir === 'missile') lancerMissile(now, tc);
+  else if (m.pouvoir === 'bombe') poserBombe(now, tc);
   m.dernierTir = now;
-  const p = { id: jeu.slotMoi * 1e6 + (++jeu.compteurTirs), proprio: jeu.slotMoi,
+  if (--m.usages <= 0) { m.pouvoir = null; m.usages = 0; }   // épuisé : on peut reprendre une caisse
+}
+
+// Identifiants uniques des objets partagés : slot du joueur × 1 000 000 + compteur
+const nouvelId = () => jeu.slotMoi * 1e6 + (++jeu.compteurTirs);
+const r1 = (v) => Math.round(v * 10) / 10, r4 = (v) => Math.round(v * 1e4) / 1e4;
+
+// --- Rafale : projectiles droit devant ---
+function tirerRafale(now, tc) {
+  const m = jeu.moi;
+  const p = { id: nouvelId(), proprio: jeu.slotMoi,
     x: m.x + Math.cos(m.a) * 22 * m.echelleDessin, y: m.y + Math.sin(m.a) * 22 * m.echelleDessin, a: m.a, v: VITESSE_PROJECTILE, ne: tc, mort: false };
   jeu.projectiles.push(p);
   jeu.nbTirs++;
-  if (jeu.mode === 'multi') diffuser('tir', { r: jeu.idCourse, id: p.id,
-    x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, a: Math.round(p.a * 1e4) / 1e4, v: p.v, tc });
+  if (jeu.mode === 'multi') diffuser('tir', { r: jeu.idCourse, id: p.id, x: r1(p.x), y: r1(p.y), a: r4(p.a), v: p.v, tc });
 }
 
-function avancerProjectile(p, dt) {
+function avancerProjectile(p, dt, parProprio) {
   p.x += Math.cos(p.a) * p.v * dt;
   p.y += Math.sin(p.a) * p.v * dt;
   if (projeter(p.x, p.y).dist > Circuit.largeur / 2 - RAYON_PROJECTILE) {   // il touche un mur
     p.mort = true;
     etincelles(p.x, p.y, couleurSlot(p.proprio), 6, 120);
-  } else if (jeu.rochers.length + jeu.crabesPos.length && projectileArrete(p)) p.mort = true;   // rocher ou crabe
+    return;
+  }
+  const o = obstacleEn(p.x, p.y, RAYON_PROJECTILE);       // rocher (il s'y arrête) ou ennemi (1 point de vie)
+  if (!o) return;
+  p.mort = true;
+  etincelles(p.x, p.y, o.rocher ? '#d8c2b8' : '#ff4d6d', 8, 150);
+  if (o.ennemi !== undefined && parProprio) toucherEnnemi(o.ennemi, 1);
 }
 
 // C'est la victime qui détecte qu'elle est touchée (jamais par son propre tir)
 function verifierImpact(p, now) {
   const moi = jeu.moi;
-  if (!p.mort && jeu.mode === 'multi' && p.proprio !== jeu.slotMoi && !moi.arrivee
-      && now >= moi.ralentiJusqua && now >= moi.immuniteJusqua
+  if (!p.mort && jeu.mode === 'multi' && p.proprio !== jeu.slotMoi && peutEtreTouche(moi, now)
       && Math.hypot(p.x - moi.x, p.y - moi.y) < moi.rayon + RAYON_PROJECTILE) {
-    etreTouche(p, now);
+    p.mort = true;
+    etreTouche('tir', p.id, now);
   }
 }
 
@@ -2655,21 +2909,138 @@ function majProjectiles(dt, now, tc) {
   for (const p of jeu.projectiles) {
     if (p.mort) continue;
     if (tc - p.ne > DUREE_VIE_PROJECTILE_MS) { p.mort = true; continue; }
-    avancerProjectile(p, dt);
+    avancerProjectile(p, dt, p.proprio === jeu.slotMoi);
     verifierImpact(p, now);
   }
   jeu.projectiles = jeu.projectiles.filter((p) => !p.mort);
 }
 
-function etreTouche(p, now) {
+// --- Missile à tête chercheuse ---
+// Cible : l'adversaire le plus proche devant soi (juste devant au classement en direct).
+// Si on est premier, pas de cible : le missile part tout droit. Il ne part jamais vers l'arrière.
+function cibleMissile() {
+  if (jeu.mode !== 'multi') return null;
+  const moi = jeu.moi, autres = jeu.autres.filter((m) => !m.arrivee);
+  const devant = autres.filter((m) => m.progres > moi.progres).sort((a, b) => a.progres - b.progres)[0];
+  return devant ? { slot: devant.slot, sens: 1 } : null;
+}
+function lancerMissile(now, tc) {
+  const m = jeu.moi, c = cibleMissile();
+  const a = m.a, d = (m.rayon + 12);                         // toujours vers l'avant
+  const mi = { id: nouvelId(), proprio: jeu.slotMoi, x: m.x + Math.cos(a) * d, y: m.y + Math.sin(a) * d, a,
+    cible: c ? c.slot : -1, sens: c ? c.sens : 1, ne: tc, mort: false, traine: [] };
+  jeu.missiles.push(mi);
+  jeu.nbTirs++;
+  if (jeu.mode === 'multi') diffuser('missile', { r: jeu.idCourse, id: mi.id, x: r1(mi.x), y: r1(mi.y), a: r4(a), c: mi.cible, s: mi.sens, tc });
+}
+const motoDuSlot = (slot) => jeu.motos.find((m) => m.slot === slot) || null;
+
+function avancerMissile(mi, dt, now, tc) {
+  const cible = mi.cible >= 0 ? motoDuSlot(mi.cible) : null;
+  if (cible) {
+    // Loin : il suit la piste dans la direction de sa cible ; près : il fonce droit dessus.
+    // Sa rotation est limitée : dans un virage serré, il peut rater et percuter le mur.
+    let cx = cible.x, cy = cible.y;
+    if (Math.hypot(cible.x - mi.x, cible.y - mi.y) > POUVOIRS.ACCROCHE_MISSILE) {
+      const pr = projeter(mi.x, mi.y), q = pointA(pr.s + mi.sens * 170);
+      cx = q.x; cy = q.y;
+    }
+    const voulu = Math.atan2(cy - mi.y, cx - mi.x), rot = POUVOIRS.ROTATION_MISSILE * dt;
+    mi.a += borne(angleDiff(voulu, mi.a), -rot, rot);
+  }
+  mi.x += Math.cos(mi.a) * POUVOIRS.VITESSE_MISSILE * dt;
+  mi.y += Math.sin(mi.a) * POUVOIRS.VITESSE_MISSILE * dt;
+  mi.tTraine = (mi.tTraine || 0) + dt;
+  if (mi.tTraine > 1 / 40) { mi.tTraine = 0; mi.traine.push({ x: mi.x, y: mi.y }); if (mi.traine.length > 14) mi.traine.shift(); }
+  const parMoi = mi.proprio === jeu.slotMoi;
+  if (projeter(mi.x, mi.y).dist > Circuit.largeur / 2 - POUVOIRS.RAYON_MISSILE) { exploserMissile(mi, now); return; }   // mur
+  const o = obstacleEn(mi.x, mi.y, POUVOIRS.RAYON_MISSILE);
+  if (o) {                                                  // rocher (cassé), crabe ou serpent (tué en un coup)
+    if (parMoi && o.rocher !== undefined && jeu.rochers[o.rocher].solide) casserRocher(o.rocher, tc, now, true);
+    if (parMoi && o.ennemi !== undefined) toucherEnnemi(o.ennemi, 99);
+    exploserMissile(mi, now);
+    return;
+  }
+  // C'est le client de la CIBLE qui décide si le missile la touche, avec sa vraie position
+  const moi = jeu.moi;
+  if (mi.cible === jeu.slotMoi && jeu.mode === 'multi' && peutEtreTouche(moi, now)
+      && Math.hypot(mi.x - moi.x, mi.y - moi.y) < moi.rayon + POUVOIRS.RAYON_MISSILE) {
+    mi.mort = true;
+    etreTouche('missile', mi.id, now);
+  }
+}
+function exploserMissile(mi, now) {
+  mi.mort = true;
+  explosion(mi.x, mi.y, couleurSlot(mi.proprio, now), 0.6);
+}
+function majMissiles(dt, now, tc) {
+  for (const mi of jeu.missiles) {
+    if (mi.mort) continue;
+    if (tc - mi.ne > POUVOIRS.DUREE_VIE_MISSILE_MS) { exploserMissile(mi, now); continue; }
+    avancerMissile(mi, dt, now, tc);
+  }
+  jeu.missiles = jeu.missiles.filter((mi) => !mi.mort);
+}
+
+// --- Bombe : posée derrière la moto, elle reste sur la piste jusqu'à ce qu'une moto passe dessus ---
+function poserBombe(now, tc) {
+  const m = jeu.moi, d = m.rayon + 16;
+  let x = m.x - Math.cos(m.a) * d, y = m.y - Math.sin(m.a) * d;
+  const pr = projeter(x, y), lim = Circuit.largeur / 2 - POUVOIRS.RAYON_BOMBE;
+  if (pr.dist > lim) { x = pr.px + (x - pr.px) / pr.dist * lim; y = pr.py + (y - pr.py) / pr.dist * lim; }
+  const b = { id: nouvelId(), proprio: jeu.slotMoi, x, y, ne: tc };
+  ajouterBombe(b);
+  if (jeu.mode === 'multi') diffuser('bombe', { r: jeu.idCourse, id: b.id, x: r1(x), y: r1(y), tc });
+}
+function ajouterBombe(b) {
+  if (jeu.bombesFinies.has(b.id) || jeu.bombes.some((x) => x.id === b.id)) return;
+  jeu.bombes.push(b);
+  jeu.bombes.sort((a, c) => a.ne - c.ne || a.id - c.id);
+  while (jeu.bombes.length > POUVOIRS.BOMBES_MAX) jeu.bombesFinies.add(jeu.bombes.shift().id);   // la plus ancienne disparaît
+}
+// Ma moto passe sur une bombe armée : c'est moi qui la fais exploser et qui préviens tout le monde
+function verifierBombes(now, tc) {
   const m = jeu.moi;
-  p.mort = true;
-  m.ralentiJusqua = now + DUREE_RALENTI_MS;
-  m.immuniteJusqua = m.ralentiJusqua + DUREE_IMMUNITE_MS;
-  m.v *= FACTEUR_RALENTI;
+  for (const b of jeu.bombes) {
+    if (b.proprio === jeu.slotMoi && tc - b.ne < POUVOIRS.ARMEMENT_BOMBE_MS) continue;   // pas en la posant
+    if (Math.hypot(m.x - b.x, m.y - b.y) < m.rayon + POUVOIRS.RAYON_BOMBE) { exploserBombe(b.id, b.x, b.y, tc, now, true); return; }
+  }
+}
+// Explosion (chez tout le monde) : onde de choc visible, ma moto touchée si elle était dans le rayon.
+// Une bombe n'explose qu'une fois, même si deux joueurs la déclenchent presque en même temps.
+function exploserBombe(id, x, y, tcBoum, now, parMoi) {
+  if (jeu.bombesFinies.has(id)) return;
+  jeu.bombesFinies.add(id);
+  jeu.bombes = jeu.bombes.filter((b) => b.id !== id);
+  jeu.ondes.push({ x, y, t: now });
+  explosion(x, y, '#ffb347', 1.4);
+  const R = POUVOIRS.RAYON_ONDE, moi = jeu.moi, pos = positionA(moi, now - (jeu.departA + tcBoum));
+  if (peutEtreTouche(moi, now) && Math.hypot(pos.x - x, pos.y - y) < R + moi.rayon) etreTouche('bombe', id, now);
+  if (!parMoi) return;
+  // Celui qui l'a déclenchée signale les ennemis tués et les rochers cassés par l'onde
+  jeu.ennemis.forEach((e, i) => { if (ennemiVivant(e) && cerclesEnnemi(e).some((c) => Math.hypot(c.x - x, c.y - y) < R + c.r)) toucherEnnemi(i, 99); });
+  jeu.rochers.forEach((r, i) => { if (r.solide && Math.hypot(r.x - x, r.y - y) < R + r.r) casserRocher(i, tcBoum, now, true); });
+  if (jeu.mode === 'multi') diffuser('boum', { r: jeu.idCourse, id, x: r1(x), y: r1(y), tc: tcBoum });
+}
+// Position de ma moto il y a « retard » ms (traînée), pour juger l'onde de choc au bon moment malgré la latence
+function positionA(m, retard) {
+  if (!(retard > 20) || !m.traine.length) return { x: m.x, y: m.y };
+  const t = performance.now() - retard;
+  for (let i = m.traine.length - 1; i >= 0; i--) if (m.traine[i].t <= t) return m.traine[i];
+  return m.traine[0];
+}
+
+// --- Touché : arrêt net, toupie, puis immunité. Le client de la moto touchée applique l'effet et prévient tout le monde. ---
+const peutEtreTouche = (m, now) => !m.arrivee && now >= m.toupieJusqua && now >= m.immuniteJusqua;
+function etreTouche(cause, id, now) {
+  const m = jeu.moi;
+  if (m.aToupie === null) m.aToupie = m.a;
+  m.toupieJusqua = now + DUREE_TOUPIE_MS;
+  m.immuniteJusqua = m.toupieJusqua + DUREE_IMMUNITE_MS;
+  m.v = 0; m.kx = 0; m.ky = 0; m.boostActif = false; m.fb = 0;
   jeu.nbTouchesRecues++;
   explosion(m.x, m.y, couleurSlot(m.slot));
-  diffuser('touche', { r: jeu.idCourse, id: p.id, x: Math.round(m.x), y: Math.round(m.y) });
+  if (jeu.mode === 'multi') diffuser('touche', { r: jeu.idCourse, id, k: cause, x: Math.round(m.x), y: Math.round(m.y) });
 }
 
 // --- Effets visuels : éclats et flash ---
@@ -2680,9 +3051,9 @@ function etincelles(x, y, couleur, nb, vitesse) {
   }
 }
 
-function explosion(x, y, couleur) {
-  for (let i = 0; i < 34; i++) {
-    const a = Math.random() * Math.PI * 2, v = 120 + Math.random() * 380;
+function explosion(x, y, couleur, taille = 1) {
+  for (let i = 0; i < Math.round(34 * taille); i++) {
+    const a = Math.random() * Math.PI * 2, v = (120 + Math.random() * 380) * Math.sqrt(taille);
     jeu.particules.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vie: 0.5 + Math.random() * 0.6, vieMax: 1.1,
       couleur: Math.random() < 0.35 ? '#ffffff' : couleur });
   }
@@ -2698,6 +3069,7 @@ function majParticules(dt) {
   jeu.particules = jeu.particules.filter((p) => p.vie > 0);
   const now = performance.now();
   jeu.flashs = jeu.flashs.filter((f) => now - f.t < 900);
+  if (jeu.ondes.length) jeu.ondes = jeu.ondes.filter((o) => now - o.t < POUVOIRS.DUREE_ONDE_MS);
 }
 
 /* =====================================================================
@@ -3010,7 +3382,10 @@ const jeu = {
   avis: [],              // petits messages affichés pendant la course (« Appu a quitté la course »)
   boites: [], projectiles: [], particules: [], flashs: [], coeursFx: [],
   rochers: [], crabesPos: [], crabesLeve: [],      // pièges (Lune Rouge)
-  nbRochersCasses: 0, nbChocsCrabes: 0,
+  serpentsPos: [],                                  // serpents (circuit « tigre »)
+  ennemis: [],                                      // crabes et serpents : points de vie, mort, réapparition
+  missiles: [], bombes: [], bombesFinies: new Set(), ondes: [],   // pouvoirs en jeu
+  nbRochersCasses: 0, nbChocsCrabes: 0, nbChocsSerpents: 0, nbEnnemisTues: 0,
   couleurMoi: '',                                   // couleur choisie (« Personnaliser »), '' = couleur par défaut
   couleurs: [...COULEURS],                          // couleur réelle de chaque slot pour la course
   boucleSuspendue: false,                           // tests : simulation pilotée à la main
@@ -3057,14 +3432,15 @@ function afficherAvis(texte) {
 // dans « Personnaliser », ou la couleur par défaut de sa place d'arrivée (cyan, orange, rose, violet).
 // Couleurs en double : celui qui a pris la couleur (ou le pseudo exclusif) en dernier reçoit une autre couleur
 // libre, avec un petit message. Calculé par l'hôte, en direct à chaque changement dans le salon.
-const pseudoNormalise = (nom) => String(nom || '').trim().toLowerCase();
+const pseudoNormalise = (nom) => String(nom || '').normalize('NFC').trim().toLowerCase();
 const estAppu = (nom) => pseudoNormalise(nom) === PSEUDO_VERT;
 const estArcEnCiel = (nom) => pseudoNormalise(nom) === PSEUDO_ARC;
-const couleurSpeciale = (nom) => estAppu(nom) ? VERT_APPU : estArcEnCiel(nom) ? ARC_EN_CIEL : null;
+const estAnaelle = (nom) => pseudoNormalise(nom) === PSEUDO_JAUNE;
+const couleurSpeciale = (nom) => estAppu(nom) ? VERT_APPU : estArcEnCiel(nom) ? ARC_EN_CIEL : estAnaelle(nom) ? JAUNE_ANAELLE : null;
 const couleurPerso = (id) => COULEURS_PERSO.find((c) => c.id === id) || null;
-const nomCouleur = (c) => c === VERT_APPU ? 'vert' : c === ARC_EN_CIEL ? 'arc-en-ciel' : ((COULEURS_PERSO.find((p) => p.c === c) || {}).nom || '');
+const nomCouleur = (c) => c === VERT_APPU ? 'vert' : c === ARC_EN_CIEL ? 'arc-en-ciel' : c === JAUNE_ANAELLE ? 'jaune fluo' : ((COULEURS_PERSO.find((p) => p.c === c) || {}).nom || '');
 const arcEnCiel = (t, decalage = 0) => 'hsl(' + Math.round(modulo(t * 0.15 + decalage, 360)) + ', 100%, 62%)';
-const couleurValide = (c) => c === VERT_APPU || c === ARC_EN_CIEL || COULEURS.includes(c) || COULEURS_PERSO.some((p) => p.c === c);
+const couleurValide = (c) => c === VERT_APPU || c === ARC_EN_CIEL || c === JAUNE_ANAELLE || COULEURS.includes(c) || COULEURS_PERSO.some((p) => p.c === c);
 
 function attribuerCouleurs() {
   const prises = new Set(), reserve = [...COULEURS, ...COULEURS_PERSO.map((c) => c.c)];
@@ -3268,9 +3644,10 @@ function pasSimulation(dt, now) {
   const tc = now - jeu.departA;   // temps de course (horloge commune)
   avancerMoto(jeu.moi, enCourse ? touches : AUCUNE_COMMANDE, dt, now);
 
-  if (jeu.demandeTir) { jeu.demandeTir = false; if (enCourse) tirer(now, tc); }
-  if (enCourse) ramasserBoites(tc);
-  if (Circuit.rochers.length || Circuit.crabes.length) majPieges(now, tc, enCourse);
+  const appui = jeu.demandeTir; jeu.demandeTir = false;
+  if (enCourse && !jeu.moi.toupie) utiliserPouvoir(now, tc, appui, touches.pouvoir);
+  if (enCourse) { ramasserBoites(tc, now); verifierBombes(now, tc); }
+  if (Circuit.rochers.length || Circuit.crabes.length || Circuit.serpents.length) majPieges(now, tc, enCourse);
   if (Circuit.style === 'lune') majPoussiere(dt);
 
   if (jeu.mode === 'multi') {
@@ -3279,6 +3656,7 @@ function pasSimulation(dt, now) {
     if (jeu.phase === 'course') for (const mo of jeu.autres) if (jeu.joueurs[mo.slot].etat) chocMotos(jeu.moi, mo);
   }
   majProjectiles(dt, now, tc);
+  majMissiles(dt, now, tc);
   majParticules(dt);
 
   // Tours : un tour n'est validé que lorsque la progression CONTINUE le long du tracé dépasse
@@ -3332,7 +3710,7 @@ function majAutreMoto(j, adv, dt, now) {
   if (pr.dist > limite) { px = pr.px + (px - pr.px) / pr.dist * limite; py = pr.py + (py - pr.py) / pr.dist * limite; }
 
   adv.v = e.v; adv.w = e.w; adv.jauge = e.j; adv.fb = e.fb; adv.boostActif = !!e.b; adv.progres = e.p; adv.arrivee = !!e.f;
-  adv.munitions = e.mu || 0; adv.ralenti = !!e.ra; adv.immun = !!e.im;
+  adv.pouvoir = CODES_POUVOIRS[e.po] || null; adv.usages = e.pn || 0; adv.toupie = !!e.tp; adv.immun = !!e.im;
   if ((e.tf || 0) > adv.toursFaits) exploserCoeurs(adv, now);
   if ((e.tf || 0) > adv.toursFaits && e.tf < jeu.nbTours) { adv.toursFaits = e.tf; annoncerTour(adv, now); }
   adv.toursFaits = e.tf || 0; adv.debutTour = e.dt || 0; adv.meilleurTour = e.mt >= 0 ? e.mt : null;
@@ -3352,12 +3730,13 @@ function majAutreMoto(j, adv, dt, now) {
 }
 
 // --- États des motos (environ 20 par seconde et par joueur) ---
+const CODES_POUVOIRS = [null, 'rafale', 'missile', 'bombe'];    // pouvoir en stock, envoyé dans l'état (po)
 function etatMoi(now) {
   const m = jeu.moi, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
   return { t: 'e', de: jeu.slotMoi, q: ++Reseau.seq, ts: Math.round(horlogeCommune(now)), r: jeu.idCourse,
     x: r1(m.x), y: r1(m.y), a: r3(m.a), v: r1(m.v), w: r3(m.w), kx: r1(m.kx), ky: r1(m.ky),
     j: r3(m.jauge), fb: r3(m.fb), b: m.boostActif ? 1 : 0, p: r1(m.progres), f: m.arrivee ? 1 : 0,
-    mu: m.munitions, ra: m.ralenti ? 1 : 0, im: m.immun ? 1 : 0,
+    po: CODES_POUVOIRS.indexOf(m.pouvoir), pn: m.usages, tp: m.toupie ? 1 : 0, im: m.immun ? 1 : 0,
     tf: m.toursFaits, dt: Math.round(m.debutTour), mt: m.meilleurTour === null ? -1 : Math.round(m.meilleurTour) };
 }
 
@@ -3510,16 +3889,48 @@ surMessage('tir', (m, now) => {                    // quelqu'un a tiré
   verifierImpact(p, now);
   while (retard > 0 && !p.mort) {
     const pas = Math.min(PAS_SIMULATION, retard);
-    avancerProjectile(p, pas); retard -= pas;
+    avancerProjectile(p, pas, false); retard -= pas;
     verifierImpact(p, now);
   }
   if (!p.mort) jeu.projectiles.push(p);
 });
-surMessage('touche', (m) => {                      // un joueur a été touché (c'est lui qui l'a détecté)
+surMessage('touche', (m) => {   // un joueur a été touché (tir, missile ou onde de choc) : c'est lui qui l'a détecté
   if (m.r !== jeu.idCourse || jeu.mode !== 'multi') return;
   jeu.projectiles = jeu.projectiles.filter((p) => p.id !== m.id);
+  jeu.missiles = jeu.missiles.filter((mi) => mi.id !== m.id);
   if (Math.floor(m.id / 1e6) === jeu.slotMoi) jeu.nbTouchesInfligees++;
   explosion(m.x, m.y, couleurSlot(m.de));
+});
+// Missile : chaque client le simule à partir du lancement (position, angle, cible, horodatage)
+surMessage('missile', (m, now) => {
+  if (m.r !== jeu.idCourse || jeu.mode !== 'multi' || !jeu.joueurs[m.de]) return;
+  const mi = { id: m.id, proprio: m.de, x: m.x, y: m.y, a: m.a, cible: m.c, sens: m.s || 1, ne: m.tc, mort: false, traine: [] };
+  const tc = now - jeu.departA;
+  let retard = Math.min((tc - m.tc) / 1000, POUVOIRS.DUREE_VIE_MISSILE_MS / 1000);
+  while (retard > 0 && !mi.mort) { const pas = Math.min(PAS_SIMULATION, retard); avancerMissile(mi, pas, now, tc); retard -= pas; }
+  if (!mi.mort) jeu.missiles.push(mi);
+});
+// Bombe posée (identifiant, position, horodatage)
+surMessage('bombe', (m) => {
+  if (m.r !== jeu.idCourse || jeu.mode !== 'multi' || !jeu.joueurs[m.de]) return;
+  ajouterBombe({ id: m.id, proprio: m.de, x: m.x, y: m.y, ne: m.tc });
+});
+// Bombe déclenchée par la moto d'un autre joueur : chacun vérifie si SA moto est dans l'onde
+surMessage('boum', (m, now) => {
+  if (m.r !== jeu.idCourse || jeu.mode !== 'multi') return;
+  exploserBombe(m.id, m.x, m.y, m.tc, now, false);
+});
+// Hôte : un invité signale une touche sur un ennemi
+surMessage('degat', (m) => {
+  if (!Reseau.estHote || m.r !== jeu.idCourse || jeu.mode !== 'multi') return;
+  appliquerDegat(m.e, borne(+m.n || 1, 1, 99), +m.tc || 0);
+});
+// Points de vie / mort d'un ennemi, décidés par l'hôte (la réapparition se déduit de l'heure de mort)
+surMessage('ennemi', (m, now) => {
+  if (Reseau.estHote || m.r !== jeu.idCourse || jeu.mode !== 'multi' || !jeu.ennemis[m.e]) return;
+  const e = jeu.ennemis[m.e];
+  if (m.mort >= 0 && now - jeu.departA >= m.mort + ENNEMIS.REAPPARITION_MS) return;   // déjà revenu
+  majEtatEnnemi(e, m.pv, m.mort >= 0 ? m.mort : null, now);
 });
 
 let dernierT = performance.now(), accumulateur = 0;
@@ -3670,14 +4081,17 @@ function dessinerVue(v, now) {
   const vue = { x0: m.cam.x - demiL, y0: m.cam.y - demiH, x1: m.cam.x + demiL, y1: m.cam.y + demiH };
   if (Circuit.decor) dessinerHabitants(now, vue);
   dessinerLigneDepart();
-  dessinerBoites(now);
-  dessinerPieges(now);
+  dessinerBoites(now, vue);
+  dessinerPieges(now, vue);
+  dessinerBombes(now, vue);
 
   // Traînées (décoratives), projectiles, éclats, puis ma moto, puis les adversaires TOUJOURS au premier plan
   // (avec leur pseudo, sauf la moto suivie par cette vue). Petites vues : sans éclats ni « BOUM ! ».
   const motos = jeu.motos;
   for (const mo of motos) dessinerTraine(mo, now);
-  dessinerProjectiles();
+  dessinerProjectiles(vue);
+  dessinerMissiles(now, vue);
+  dessinerOndes(now, vue);
   if (!v.petite) dessinerEffets(now);
   if (jeu.coeursFx.length) dessinerExplosionsCoeurs(now);
   dessinerMoto(jeu.moi, couleurSlot(jeu.moi.slot, now), jeu.moi === m ? null : nomSlot(jeu.moi.slot), now);
@@ -3735,30 +4149,177 @@ function dessinerLigneDepart() {
   }
 }
 
-function dessinerBoites(now) {
+// Caisses bonus : caisse néon avec un point d'interrogation
+// Halo néon pré-dessiné (bien moins coûteux que shadowBlur, qui faisait chuter les images/s avec beaucoup de tirs)
+const cacheLueurs = new Map();
+function spriteLueur(couleur) {
+  let c = cacheLueurs.get(couleur);
+  if (c) return c;
+  if (cacheLueurs.size > 300) cacheLueurs.clear();             // couleurs arc-en-ciel animées : on borne le cache
+  c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = couleur; g.fillRect(0, 0, 64, 64);
+  g.globalCompositeOperation = 'destination-in';
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,0.95)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  cacheLueurs.set(couleur, c);
+  return c;
+}
+function lueur(x, y, couleur, r, alpha = 1) {
+  const a = ctx.globalAlpha;
+  ctx.globalAlpha = a * alpha;
+  ctx.drawImage(spriteLueur(couleur), x - r, y - r, r * 2, r * 2);
+  ctx.globalAlpha = a;
+}
+
+function dessinerBoites(now, vue) {
   const tc = now - jeu.departA;
   for (const b of jeu.boites) {
-    if (!boiteVisible(b, tc)) continue;
+    if (!boiteVisible(b, tc) || !dansVue(vue, b.x, b.y, 40)) continue;
     const pulse = 0.5 + 0.5 * Math.sin(now / 260 + b.x * 0.01);
-    const taille = 16 + 3 * pulse;
+    const t = 20 + 2 * pulse;
     ctx.save();
     ctx.translate(b.x, b.y);
-    ctx.rotate(now / 1500);
-    ctx.shadowColor = COULEUR_BOITE; ctx.shadowBlur = 10 + 12 * pulse;
-    ctx.strokeStyle = COULEUR_BOITE; ctx.lineWidth = 3;
-    ctx.fillStyle = `rgba(255, 225, 77, ${0.15 + 0.2 * pulse})`;
-    ctx.fillRect(-taille / 2, -taille / 2, taille, taille);
-    ctx.strokeRect(-taille / 2, -taille / 2, taille, taille);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = COULEUR_BOITE;          // deux « balles » dans la boîte
-    ctx.fillRect(-4, -5, 3, 10); ctx.fillRect(1, -5, 3, 10);
+    ctx.rotate(Math.sin(now / 900 + b.y) * 0.25);
+    lueur(0, 0, COULEUR_BOITE, 26 + 6 * pulse, 0.45 + 0.35 * pulse);
+    ctx.fillStyle = `rgba(255, 200, 40, ${0.18 + 0.18 * pulse})`;
+    ctx.strokeStyle = COULEUR_BOITE; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.roundRect(-t / 2, -t / 2, t, t, 4); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 225, 77, 0.45)'; ctx.lineWidth = 1.2;          // planches de la caisse
+    ctx.beginPath(); ctx.moveTo(-t / 2, -t / 2); ctx.lineTo(t / 2, t / 2); ctx.moveTo(t / 2, -t / 2); ctx.lineTo(-t / 2, t / 2); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '900 15px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('?', 0, 1);
     ctx.restore();
   }
 }
 
-function dessinerProjectiles() {
+// Missiles : fuselage néon de la couleur du tireur, avec une flamme et une traînée
+function dessinerMissiles(now, vue) {
+  for (const mi of jeu.missiles) {
+    if (!dansVue(vue, mi.x, mi.y, 120)) continue;
+    const coul = couleurSlot(mi.proprio, now);
+    if (mi.traine.length > 1) {
+      ctx.strokeStyle = 'rgba(255, 220, 180, 0.35)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(mi.traine[0].x, mi.traine[0].y);
+      for (const p of mi.traine) ctx.lineTo(p.x, p.y);
+      ctx.lineTo(mi.x, mi.y); ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(mi.x, mi.y); ctx.rotate(mi.a);
+    const fl = 10 + 6 * Math.sin(now / 25);
+    ctx.fillStyle = '#ffb347';
+    ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(-9 - fl, 0); ctx.lineTo(-9, 3); ctx.fill();
+    lueur(0, 0, coul, 24, 0.8);
+    ctx.fillStyle = coul;
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(4, -4); ctx.lineTo(-9, -4); ctx.lineTo(-9, 4); ctx.lineTo(4, 4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(5, -2.5); ctx.lineTo(5, 2.5); ctx.fill();
+    ctx.fillStyle = coul;                                         // ailerons
+    ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(-13, -8); ctx.lineTo(-5, -4); ctx.moveTo(-9, 4); ctx.lineTo(-13, 8); ctx.lineTo(-5, 4); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Bombes : petite mine néon qui clignote (couleur du poseur)
+function dessinerBombes(now, vue) {
+  const tc = now - jeu.departA;
+  for (const b of jeu.bombes) {
+    if (!dansVue(vue, b.x, b.y, 40)) continue;
+    const coul = couleurSlot(b.proprio, now), arme = b.proprio !== jeu.slotMoi || tc - b.ne >= POUVOIRS.ARMEMENT_BOMBE_MS;
+    const cl = Math.floor(now / (arme ? 260 : 120)) % 2;
+    ctx.save(); ctx.translate(b.x, b.y);
+    ctx.strokeStyle = coul; ctx.lineWidth = 2.5;
+    for (let k = 0; k < 8; k++) {                                // pointes
+      const a = k * Math.PI / 4 + now / 2000;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); ctx.lineTo(Math.cos(a) * 13, Math.sin(a) * 13); ctx.stroke();
+    }
+    lueur(0, 0, coul, 24, 0.6);
+    ctx.fillStyle = '#16121f';
+    ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (cl) lueur(0, 0, '#ff3030', 14);
+    ctx.fillStyle = cl ? '#ff3030' : '#5a0d0d';
+    ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+// Ondes de choc des bombes : anneau qui s'élargit jusqu'au rayon d'effet
+function dessinerOndes(now, vue) {
+  for (const o of jeu.ondes) {
+    if (!dansVue(vue, o.x, o.y, POUVOIRS.RAYON_ONDE + 20)) continue;
+    const f = (now - o.t) / POUVOIRS.DUREE_ONDE_MS;
+    if (f < 0 || f > 1) continue;
+    const R = POUVOIRS.RAYON_ONDE * (0.25 + 0.75 * Math.sqrt(f));
+    const gr = ctx.createRadialGradient(o.x, o.y, R * 0.6, o.x, o.y, R);
+    gr.addColorStop(0, 'rgba(255, 170, 60, 0)'); gr.addColorStop(0.85, `rgba(255, 190, 90, ${0.35 * (1 - f)})`);
+    gr.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(o.x, o.y, R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(255, 240, 200, ${0.9 * (1 - f)})`; ctx.lineWidth = 4 * (1 - f) + 1;
+    ctx.beginPath(); ctx.arc(o.x, o.y, R, 0, Math.PI * 2); ctx.stroke();
+  }
+}
+
+// Serpent néon (vert foncé ou ocre avec motifs) : corps qui ondule, tête avec yeux et langue
+function dessinerSerpent(p, sp, now, alpha) {
+  const C = p.corps, ocre = sp.teinte === 'ocre';
+  const fonce = ocre ? '#7a4a0e' : '#12481f', clair = ocre ? '#e0a43a' : '#5fe06a', neon = ocre ? '#ffb347' : '#7dff5a';
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)'; ctx.lineWidth = SERPENTS.RAYON * 2;      // ombre
+  ctx.beginPath(); ctx.moveTo(C[0].x + 5, C[0].y + 6); for (const q of C) ctx.lineTo(q.x + 5, q.y + 6); ctx.stroke();
+  for (let k = C.length - 1; k > 0; k--) {                         // corps qui s'affine vers la queue
+    const e = 1 - k / C.length * 0.75;
+    ctx.strokeStyle = neon; ctx.lineWidth = SERPENTS.RAYON * 2 * e + 3; ctx.globalAlpha = alpha * 0.35;
+    ctx.beginPath(); ctx.moveTo(C[k].x, C[k].y); ctx.lineTo(C[k - 1].x, C[k - 1].y); ctx.stroke();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = fonce; ctx.lineWidth = SERPENTS.RAYON * 2 * e;
+    ctx.beginPath(); ctx.moveTo(C[k].x, C[k].y); ctx.lineTo(C[k - 1].x, C[k - 1].y); ctx.stroke();
+  }
+  ctx.fillStyle = clair;                                           // motifs en losange sur le dos
+  for (let k = 1; k < C.length - 1; k += 2) {
+    const a = Math.atan2(C[k - 1].y - C[k + 1].y, C[k - 1].x - C[k + 1].x), e = (1 - k / C.length * 0.75) * SERPENTS.RAYON * 0.55;
+    ctx.save(); ctx.translate(C[k].x, C[k].y); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(e * 1.4, 0); ctx.lineTo(0, -e); ctx.lineTo(-e * 1.4, 0); ctx.lineTo(0, e); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  const h = C[0], a = Math.atan2(C[0].y - C[1].y, C[0].x - C[1].x);
+  ctx.translate(h.x, h.y); ctx.rotate(a);
+  if (Math.sin(now / 170 + sp.graine) > 0.2) {                       // langue fourchue
+    ctx.strokeStyle = '#ff3355'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(21, 0); ctx.lineTo(25, -3); ctx.moveTo(21, 0); ctx.lineTo(25, 3); ctx.stroke();
+  }
+  lueur(3, 0, neon, 24, 0.5);
+  ctx.fillStyle = fonce; ctx.strokeStyle = neon; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(3, 0, 13, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffe14d';
+  for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(7, s * 5, 2.4, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = '#000';
+  for (const s of [-1, 1]) { ctx.fillRect(7.5, s * 5 - 1.6, 1, 3.2); }
+  ctx.restore();
+}
+
+// Petite barre de vie au-dessus d'un ennemi touché
+function dessinerBarreVie(x, y, e) {
+  const w = 44, f = e.pv / e.pvMax;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.7)'; ctx.fillRect(x - w / 2 - 2, y - 2, w + 4, 8);
+  ctx.fillStyle = f > 0.5 ? '#7dff5a' : f > 0.25 ? '#ffd23a' : '#ff4040';
+  ctx.fillRect(x - w / 2, y, w * f, 4);
+}
+// Effet d'apparition d'un ennemi (anneau qui s'élargit)
+function dessinerApparition(x, y, e, now, couleur) {
+  const age = now - e.apparition;
+  if (age < 0 || age > 700) return;
+  ctx.globalAlpha = 1 - age / 700; ctx.strokeStyle = couleur; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, 20 + age / 12, 0, Math.PI * 2); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+
+function dessinerProjectiles(vue) {
   const now = performance.now();
   for (const p of jeu.projectiles) {
+    if (!dansVue(vue, p.x, p.y, 80)) continue;
     const coul = estArcSlot(p.proprio) ? arcEnCiel(now * 3, p.id * 47) : couleurSlot(p.proprio, now);
     ctx.save();
     ctx.translate(p.x, p.y); ctx.rotate(p.a);
@@ -3766,7 +4327,7 @@ function dessinerProjectiles() {
     gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, coul);
     ctx.strokeStyle = gr; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(0, 0); ctx.stroke();
-    ctx.shadowColor = coul; ctx.shadowBlur = 14;
+    lueur(0, 0, coul, 18);
     ctx.fillStyle = '#fff';
     ctx.beginPath(); ctx.arc(0, 0, RAYON_PROJECTILE, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
@@ -3858,11 +4419,19 @@ function dessinerMoto(m, couleur, etiquette, now) {
     ctx.textAlign = 'center'; ctx.fillStyle = couleur;
     ctx.fillText(etiquette, 0, -12 - m.rayon);
   }
-  // Immunité : la moto clignote. Ralentie : fumée et étincelles.
+  // Immunité : la moto clignote. Toupie : cercle d'étincelles autour de la moto qui tourne sur elle-même.
   if (m.immun && Math.floor(now / 110) % 2) ctx.globalAlpha = 0.25;
-  if (m.ralenti) {
-    ctx.fillStyle = 'rgba(255, 80, 80, 0.9)';
-    for (let i = 0; i < 5; i++) ctx.fillRect((Math.random() - 0.5) * 34 * k, (Math.random() - 0.5) * 26 * k, 3, 3);
+  if (m.toupie) {
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 24 * k, m.a, m.a + 4); ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 90, 90, 0.95)';
+    for (let i = 0; i < 6; i++) { const a = Math.random() * 7; ctx.fillRect(Math.cos(a) * 22 * k, Math.sin(a) * 22 * k, 3, 3); }
+  }
+  // Skin Anaëlle : grand halo jaune fluo
+  if (jeu.couleurs[m.slot] === JAUNE_ANAELLE) {
+    const R = 46 * k, gr = ctx.createRadialGradient(0, 0, 4 * k, 0, 0, R);
+    gr.addColorStop(0, 'rgba(242, 255, 0, 0.45)'); gr.addColorStop(1, 'rgba(242, 255, 0, 0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fill();
   }
   ctx.rotate(m.a);
   ctx.scale(k, k);
@@ -3880,7 +4449,7 @@ function dessinerMoto(m, couleur, etiquette, now) {
     for (let i = 0; i < 4; i++) ctx.fillRect((Math.random() - 0.5) * 30, (Math.random() - 0.5) * 24, 2, 2);
   }
   // Carrosserie (forme propre au véhicule, couleur du joueur ; arc-en-ciel qui défile pour le pseudo PD)
-  ctx.shadowColor = couleur; ctx.shadowBlur = 16;
+  ctx.shadowColor = couleur; ctx.shadowBlur = jeu.couleurs[m.slot] === JAUNE_ANAELLE ? 30 : 16;
   if (estArcSlot(m.slot)) {
     const gr = ctx.createLinearGradient(-16, 0, 22, 0), t = now * 0.3;
     for (let k = 0; k <= 5; k++) gr.addColorStop(k / 5, `hsl(${Math.round(modulo(t + k * 60, 360))}, 100%, 60%)`);
@@ -3972,11 +4541,17 @@ function dessinerHUD(v, H, now) {
       const [px, py] = pos(r.x, r.y);
       ctx.beginPath(); ctx.arc(px, py, 1.7 * u, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.fillStyle = '#ff2a3a';            // crabes : petits points rouges
-    for (const c of jeu.crabesPos) {
-      const [px, py] = pos(c.x, c.y);
-      ctx.beginPath(); ctx.arc(px, py, 2.6 * u, 0, Math.PI * 2); ctx.fill();
+    for (const e of jeu.ennemis) {        // crabes : points rouges ; serpents : points verts ou ocre
+      if (!ennemiVivant(e)) continue;
+      const p = positionEnnemi(e);
+      if (!p) continue;
+      const [px, py] = pos(p.x, p.y);
+      ctx.fillStyle = e.type === 'crabe' ? '#ff2a3a' : (Circuit.serpents[e.i].teinte === 'ocre' ? '#ffb347' : '#7dff5a');
+      ctx.beginPath(); ctx.arc(px, py, (e.type === 'crabe' ? 2.6 : 2.2) * u, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.fillStyle = '#ff5050';            // bombes et missiles
+    for (const b of jeu.bombes) { const [px, py] = pos(b.x, b.y); ctx.fillRect(px - 1.5 * u, py - 1.5 * u, 3 * u, 3 * u); }
+    for (const mi of jeu.missiles) { const [px, py] = pos(mi.x, mi.y); ctx.beginPath(); ctx.arc(px, py, 2.2 * u, 0, Math.PI * 2); ctx.fill(); }
     if (Circuit.style === 'tigre') {    // Ganesh : petit point doré
       const gp = positionGanesh(Circuit, tempsGanesh(now)), [px, py] = pos(gp.x, gp.y);
       ctx.fillStyle = '#ffd36b'; ctx.shadowColor = '#ffd36b'; ctx.shadowBlur = 6 * u;
@@ -3992,44 +4567,53 @@ function dessinerHUD(v, H, now) {
     }
   }
 
-  // Munitions : une icône par munition de la réserve (jusqu'à 10) + compteur « 7 / 10 »
-  const maxMun = VEHICULES[m.type].munitionsMax, pasMun = maxMun > 6 ? 11 : 15, largMun = maxMun > 6 ? 7 : 9;
-  const ix = x0 + 22 * u, iy = H - 122 * u;
-  for (let i = 0; i < maxMun; i++) {
-    const x = ix + i * pasMun * u;
-    ctx.beginPath(); ctx.roundRect(x, iy, largMun * u, 18 * u, [4 * u, 4 * u, 2 * u, 2 * u]);
-    if (i < m.munitions) { ctx.fillStyle = coul; ctx.shadowColor = coul; ctx.shadowBlur = 6 * u; ctx.fill(); ctx.shadowBlur = 0; }
-    else { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5 * u; ctx.stroke(); }
-  }
-  const xt = ix + maxMun * pasMun * u + 6 * u;
+  // Pouvoir en stock : icône + utilisations restantes (petite roulette juste après avoir pris une caisse)
+  const ix = x0 + 22 * u, iy = H - 136 * u, cote = 34 * u;
+  const roulette = now < m.rouletteJusqua;
+  const pv = roulette ? CODES_POUVOIRS[1 + Math.floor(now / 70) % 3] : m.pouvoir;
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'; ctx.strokeStyle = pv ? coul : 'rgba(255, 255, 255, 0.25)'; ctx.lineWidth = 1.5 * u;
+  ctx.beginPath(); ctx.roundRect(ix, iy, cote, cote, 7 * u); ctx.fill(); ctx.stroke();
+  if (pv) dessinerIconePouvoir(ctx, pv, ix + cote / 2, iy + cote / 2, u * (roulette ? 0.85 : 1), roulette ? '#ffffff' : coul);
   ctx.textAlign = 'left';
-  ctx.font = `800 ${15 * u}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillStyle = '#fff';
-  const compteur = m.munitions + '/' + maxMun;
-  ctx.fillText(compteur, xt, iy + 15 * u);
-  const xl = xt + ctx.measureText(compteur).width + 8 * u;
-  ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
-  if (v.estMoi && now < jeu.videJusqua) {
+  if (pv && !roulette) {
+    ctx.font = `800 ${20 * u}px ui-monospace, Menlo, Consolas, monospace`;
+    ctx.fillStyle = '#fff';
+    ctx.fillText('×' + m.usages, ix + cote + 8 * u, iy + 18 * u);
+    ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+    ctx.fillStyle = '#aab3d8';
+    ctx.fillText(NOMS_POUVOIRS[pv] + (v.estMoi ? (pv === 'rafale' ? ' (maintiens E)' : ' (E)') : ''), ix + cote + 8 * u, iy + 32 * u);
+  } else if (v.estMoi && !roulette && now < jeu.videJusqua) {
     ctx.fillStyle = Math.floor(now / 120) % 2 ? '#ff5050' : '#ffb0b0';
-    ctx.font = `800 ${14 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
-    ctx.fillText('VIDE !', xl, iy + 14 * u);
+    ctx.font = `800 ${13 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+    ctx.fillText('AUCUN POUVOIR', ix + cote + 8 * u, iy + 22 * u);
   } else {
     ctx.fillStyle = '#aab3d8';
-    ctx.fillText(v.estMoi ? 'MUNITIONS (D)' : 'MUNITIONS', xl, iy + 13 * u);
+    ctx.font = `600 ${11 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+    ctx.fillText(roulette ? 'tirage…' : 'prends une caisse « ? »', ix + cote + 8 * u, iy + 22 * u);
+  }
+  // Alerte : un missile me vise
+  if (v.estMoi && jeu.missiles.some((mi) => mi.cible === m.slot && !mi.mort) && Math.floor(now / 160) % 2) {
+    ctx.textAlign = 'center';
+    ctx.font = `900 ${18 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+    const tx = x0 + w / 2, ty = 128 * u, tw = 190 * u;
+    ctx.fillStyle = 'rgba(80, 0, 0, 0.75)'; ctx.fillRect(tx - tw / 2, ty - 21 * u, tw, 30 * u);
+    ctx.fillStyle = '#ff4040'; ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 12 * u;
+    ctx.fillText('⚠ MISSILE EN APPROCHE', tx, ty);
+    ctx.shadowBlur = 0; ctx.textAlign = 'left';
   }
 
   // Vitesse
   const kmh = Math.round(m.v * 0.5);
   ctx.textAlign = 'left';
   ctx.font = `700 ${46 * u}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillStyle = m.ralenti ? '#ff7070' : '#fff';
+  ctx.fillStyle = m.toupie ? '#ff7070' : '#fff';
   ctx.shadowColor = coul; ctx.shadowBlur = 10 * u;
   ctx.fillText(String(kmh), x0 + 22 * u, H - 52 * u);
   ctx.shadowBlur = 0;
   const lgV = ctx.measureText(String(kmh)).width;
   ctx.font = `${14 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.fillStyle = '#aab3d8';
-  ctx.fillText(m.ralenti ? 'km/h  touché !' : 'km/h', x0 + 28 * u + lgV, H - 52 * u);
+  ctx.fillText(m.toupie ? 'km/h  touché !' : 'km/h', x0 + 28 * u + lgV, H - 52 * u);
 
   // Jauge de boost
   const gx = x0 + 22 * u, gy = H - 36 * u, gw = 200 * u, gh = 12 * u;
@@ -4127,8 +4711,27 @@ function dessinerHUDReduit(v, now) {
     : 'Tour ' + Math.min(m.toursFaits + 1, jeu.nbTours) + '/' + jeu.nbTours), v.x + 16 * u, v.y + 41 * u);
   ctx.textAlign = 'right';
   ctx.font = `600 ${12 * u}px ui-monospace, Menlo, Consolas, monospace`;
-  ctx.fillStyle = m.ralenti ? '#ff7070' : '#aab3d8';
+  ctx.fillStyle = m.toupie ? '#ff7070' : '#aab3d8';
   ctx.fillText(Math.round(m.v * 0.5) + ' km/h', v.x + v.w - 10 * u, v.y + 23 * u);
+}
+
+// Icône d'un pouvoir (HUD), centrée en (x, y), échelle u
+function dessinerIconePouvoir(g, pouvoir, x, y, u, coul) {
+  g.save(); g.translate(x, y); g.scale(u, u);
+  g.fillStyle = coul; g.strokeStyle = coul; g.shadowColor = coul; g.shadowBlur = 8; g.lineWidth = 2;
+  if (pouvoir === 'rafale') {                 // trois tirs en éventail
+    for (const dy of [-7, 0, 7]) { g.beginPath(); g.moveTo(-10, dy); g.lineTo(5, dy); g.stroke(); g.beginPath(); g.arc(8, dy, 3, 0, Math.PI * 2); g.fill(); }
+  } else if (pouvoir === 'missile') {         // fusée
+    g.rotate(-Math.PI / 4);
+    g.beginPath(); g.moveTo(13, 0); g.lineTo(5, -5); g.lineTo(-9, -5); g.lineTo(-9, 5); g.lineTo(5, 5); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(-9, -5); g.lineTo(-14, -10); g.lineTo(-4, -5); g.moveTo(-9, 5); g.lineTo(-14, 10); g.lineTo(-4, 5); g.fill();
+    g.fillStyle = '#ffb347'; g.beginPath(); g.moveTo(-10, -3); g.lineTo(-17, 0); g.lineTo(-10, 3); g.fill();
+  } else {                                    // mine
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); g.lineTo(Math.cos(a) * 13, Math.sin(a) * 13); g.stroke(); }
+    g.beginPath(); g.arc(0, 0, 8.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#ff3030'; g.shadowColor = '#ff3030'; g.beginPath(); g.arc(0, 0, 3, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
 }
 
 // Petits messages (« Appu a quitté la course »), en haut de ma vue
@@ -4337,7 +4940,7 @@ setInterval(() => {   // aperçus arc-en-ciel visibles : on les anime
 const maCouleurChoisie = () => couleurSpeciale(pseudoSaisi()) || (couleurPerso(jeu.couleurMoi) || {}).c || null;
 function descriptionMaMoto() {
   const special = couleurSpeciale(pseudoSaisi()), perso = couleurPerso(jeu.couleurMoi);
-  const c = special === VERT_APPU ? 'vert exclusif' : special ? 'arc-en-ciel exclusif' : perso ? perso.nom : 'couleur par défaut';
+  const c = special ? nomCouleur(special) + ' exclusif' : perso ? perso.nom : 'couleur par défaut';
   return VEHICULES[jeu.vehMoi].nom + ' · ' + c;
 }
 
@@ -4354,10 +4957,13 @@ function majCaracteristiques() {
     const i = document.createElement('i'); i.style.width = p + '%'; b.append(i);
     zone.append(n, b);
   }
-  const n = document.createElement('span'); n.textContent = 'Munitions';
-  const t = document.createElement('span'); t.className = 'texte';
-  t.textContent = v.munitionsParBoite + ' par boîte, ' + v.munitionsMax + ' max · taille ' + (jeu.vehMoi === 'leger' ? 'petite' : jeu.vehMoi === 'lourd' ? 'grande (plus facile à toucher)' : 'moyenne');
-  zone.append(n, t);
+  const U = POUVOIRS.USAGES, type = jeu.vehMoi;
+  for (const [nom, texte] of [['Pouvoirs', 'rafale ' + U.rafale[type] + ' tirs · missile ' + U.missile[type] + ' · bombe ' + U.bombe[type]],
+    ['Taille', type === 'leger' ? 'petite' : type === 'lourd' ? 'grande (plus facile à toucher)' : 'moyenne']]) {
+    const n = document.createElement('span'); n.textContent = nom;
+    const t = document.createElement('span'); t.className = 'texte'; t.textContent = texte;
+    zone.append(n, t);
+  }
 }
 
 // --- Panneau « Personnaliser » (véhicule + couleur), le même à l'accueil, en solo et dans le salon ---
@@ -4383,8 +4989,8 @@ function majPerso() {
   const special = couleurSpeciale(pseudoSaisi());
   $('perso-couleurs').classList.toggle('cache', !!special);
   $('perso-special').classList.toggle('cache', !special);
-  $('perso-special').textContent = special === VERT_APPU ? 'Couleur exclusive de ton pseudo : vert néon'
-    : 'Couleur exclusive de ton pseudo : arc-en-ciel';
+  $('perso-special').textContent = special ? 'Couleur exclusive de ton pseudo : '
+    + (special === VERT_APPU ? 'vert néon' : nomCouleur(special)) : '';
   document.querySelectorAll('.pastille-choix').forEach((b) => b.classList.toggle('choisi', b.dataset.id === jeu.couleurMoi));
   document.querySelectorAll('#perso-vehicules .vehicule-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.type === jeu.vehMoi));
   const choisie = couleurPerso(jeu.couleurMoi);
@@ -4631,33 +5237,52 @@ function majResultats() {
   else titre.textContent = 'Tu termines ' + ordinal(rang) + ' sur ' + lignes.length;
   if (lignes.length > 1 && lignes[1].temps !== null && lignes[0].temps === lignes[1].temps && rang <= 2) titre.textContent = 'Égalité parfaite !';
   btn.textContent = 'Rejouer (retour au salon, même circuit)';
-  info.textContent = 'Tirs réussis : ' + jeu.nbTouchesInfligees + ' · reçus : ' + jeu.nbTouchesRecues;
+  info.textContent = 'Adversaires touchés : ' + jeu.nbTouchesInfligees + ' · touché ' + jeu.nbTouchesRecues + ' fois';
 }
 
-// --- Clavier : flèches + espace + D, sans faire défiler la page ---
-const touches = { gauche: false, droite: false, haut: false, bas: false, boost: false };
-const CORRESPONDANCE = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'haut', ArrowDown: 'bas', Space: 'boost' };
+// --- Clavier : touches PHYSIQUES (event.code), donc valables en AZERTY comme en QWERTY ---
+// Flèches : ↑ ↓ ← →. ZQSD : Z/S/Q/D sur AZERTY = KeyW/KeyS/KeyA/KeyD (W/S/A/D sur QWERTY).
+// Dans les deux modes : Espace = boost, E (KeyE) = utiliser le pouvoir. Choix retenu par le navigateur.
+const TOUCHES_CONTROLES = {
+  fleches: { ArrowUp: 'haut', ArrowDown: 'bas', ArrowLeft: 'gauche', ArrowRight: 'droite', Space: 'boost' },
+  zqsd: { KeyW: 'haut', KeyS: 'bas', KeyA: 'gauche', KeyD: 'droite', Space: 'boost' },
+};
+const TOUCHE_POUVOIR = 'KeyE';
+const touches = { gauche: false, droite: false, haut: false, bas: false, boost: false, pouvoir: false };
+let controles = 'fleches';
 function enSaisie() { const el = document.activeElement; return el && el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'range'); }
-const estToucheTir = (e) => (e.key && e.key.toLowerCase() === 'd'); // « d » ou « D », AZERTY comme QWERTY
+const enCourseClavier = () => jeu.mode === 'solo' || jeu.mode === 'multi';
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (jeu.mode === 'solo' || jeu.mode === 'multi')) { retourMenu(); return; }
-  if (estToucheTir(e)) {
-    if (enSaisie() || (jeu.mode !== 'solo' && jeu.mode !== 'multi')) return;
+  if (e.code === 'Escape' && enCourseClavier()) { retourMenu(); return; }
+  if (enSaisie()) return;
+  if (e.code === TOUCHE_POUVOIR) {
+    if (!enCourseClavier()) return;
     e.preventDefault();
-    if (!e.repeat) jeu.demandeTir = true;   // un appui = un tir (pas de répétition automatique)
+    touches.pouvoir = true;
+    if (!e.repeat) jeu.demandeTir = true;   // un appui = une utilisation (la rafale continue tant que E est maintenu)
     return;
   }
-  const k = CORRESPONDANCE[e.code];
-  if (!k || enSaisie()) return;
+  const k = TOUCHES_CONTROLES[controles][e.code];
+  if (!k) return;
   e.preventDefault();
   touches[k] = true;
 });
 addEventListener('keyup', (e) => {
-  const k = CORRESPONDANCE[e.code];
+  const k = e.code === TOUCHE_POUVOIR ? 'pouvoir' : TOUCHES_CONTROLES[controles][e.code];
   if (!k) return;
   if (!enSaisie()) e.preventDefault();
   touches[k] = false;
 });
+function choisirControles(c) {
+  if (!TOUCHES_CONTROLES[c]) return;
+  controles = c;
+  for (const k in touches) touches[k] = false;
+  try { localStorage.setItem('motos-lumiere-controles', c); } catch (e) {}
+  document.querySelectorAll('#choix-controles button').forEach((b) => b.classList.toggle('choisi', b.dataset.ctrl === c));
+  $('aide-direction').innerHTML = c === 'zqsd'
+    ? '<kbd>Q</kbd> <kbd>D</kbd> tourner, <kbd>Z</kbd> accélérer, <kbd>S</kbd> freiner <span class="aide">(contrôles ZQSD)</span>'
+    : '<kbd>←</kbd> <kbd>→</kbd> tourner, <kbd>↑</kbd> accélérer, <kbd>↓</kbd> freiner <span class="aide">(contrôles Flèches)</span>';
+}
 addEventListener('blur', () => { for (const k in touches) touches[k] = false; });
 
 // --- Navigation au clavier : Entrée valide, Échap revient à l'écran précédent ---
@@ -4786,6 +5411,11 @@ addEventListener('resize', redimensionner);
   try { const co = localStorage.getItem('motos-lumiere-couleur'); if (couleurPerso(co)) jeu.couleurMoi = co; } catch (e) {}
   if (couleurPerso(params.get('couleur'))) jeu.couleurMoi = params.get('couleur');
   construirePerso();
+  document.querySelectorAll('#choix-controles button').forEach((b) => { b.onclick = () => choisirControles(b.dataset.ctrl); });
+  let ctrl = 'fleches';
+  try { ctrl = localStorage.getItem('motos-lumiere-controles') || ctrl; } catch (e) {}
+  if (TOUCHES_CONTROLES[params.get('controles')]) ctrl = params.get('controles');
+  choisirControles(TOUCHES_CONTROLES[ctrl] ? ctrl : 'fleches');
   const curseur = $('curseur-taille');
   curseur.min = TAILLE_GLOBALE_MIN; curseur.max = TAILLE_GLOBALE_MAX; curseur.step = TAILLE_GLOBALE_PAS;
   curseur.value = tailleChoisie;
@@ -4816,7 +5446,9 @@ addEventListener('resize', redimensionner);
 
 // Accès de débogage depuis la console
 window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, VEHICULES, positionGanesh, rendu,
-  tirer: () => { jeu.demandeTir = true; }, pasSimulation, projeter, pointA, positionCrabe, PIEGES, PAS_SIMULATION,
+  tirer: () => { jeu.demandeTir = true; }, maintenirE: (b) => { touches.pouvoir = !!b; },
+  donnerPouvoir: (p) => donnerPouvoir(jeu.moi, p, performance.now() - POUVOIRS.DUREE_ROULETTE_MS), POUVOIRS, ENNEMIS, SERPENTS,
+  positionSerpent, estAnaelle, couleurSpeciale, choisirControles, toucherEnnemi, pasSimulation, projeter, pointA, positionCrabe, PIEGES, PAS_SIMULATION,
   diffuser, surMessage, classement, placeGrille, retournerAuSalon, lancerCourseHote,
   demarrerSolo: (circuit, vehicule) => { circuitChoisi = circuit; jeu.vehMoi = vehicule; lancerSolo(); } };
 </script>
