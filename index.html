@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Motos Lumière — duel néon en ligne</title>
+<title>Motos Lumière — course néon en ligne</title>
 <!-- Police pour le nom du circuit en hindi (écriture devanagari) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,6 +82,20 @@
   .vehicule-carte small { display: block; font-size: 10.5px; font-weight: 400; color: var(--gris); }
   .vehicule-carte.choisi { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0, 240, 255, 0.3); }
   input[type=range] { width: 100%; accent-color: var(--cyan); }
+  .titre-section { margin: 18px 0 0; font-weight: 700; font-size: 14px; color: var(--texte); }
+  .joueurs-salon { list-style: none; margin: 6px 0 0; padding: 0; }
+  .joueurs-salon li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-bottom: 1px solid #1f2650; font-size: 14px; }
+  .joueurs-salon li.vide { color: #4a5384; font-style: italic; }
+  .joueurs-salon .nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .joueurs-salon .vh { font-size: 12px; color: var(--gris); }
+  .joueurs-salon .ping { font-size: 11px; color: var(--gris); font-family: ui-monospace, Menlo, monospace; min-width: 52px; text-align: right; }
+  .joueurs-salon .etat { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 10px; background: #2a1d3a; color: #c9a8ff; }
+  .joueurs-salon .etat.pret { background: rgba(57, 255, 20, 0.15); color: #8dff6a; }
+  .joueurs-salon .pastille { margin-right: 0; }
+  .ligne-reglages { display: flex; gap: 10px; align-items: center; }
+  .ligne-reglages select { flex: 1; min-width: 0; padding: 8px; border-radius: 8px; font-size: 14px;
+    background: #070a18; color: var(--texte); border: 1px solid #2b3360; }
+  #btn-pret.pret { background: rgba(57, 255, 20, 0.18); border-color: #39ff14; color: #b9ffa3; box-shadow: 0 0 12px rgba(57, 255, 20, 0.3); }
   .salon-details { text-align: center; color: var(--gris); font-size: 13px; margin: 6px 0 0; line-height: 1.6; }
   #res-vehicule-bloc label { margin-top: 4px; }
   th { font-size: 11px; font-weight: 600; color: var(--gris); text-align: right; padding: 0 6px 2px; }
@@ -113,6 +127,8 @@
   td { padding: 8px 6px; border-bottom: 1px solid #1f2650; }
   td.temps { text-align: right; font-family: ui-monospace, Menlo, monospace; }
   td.ecart { text-align: right; color: var(--gris); font-size: 13px; width: 70px; }
+  td.rang { width: 34px; font-weight: 800; color: #ffe14d; }
+  tr.moi td { background: rgba(0, 240, 255, 0.06); }
   .pastille { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
   #res-info { text-align: center; color: var(--gris); min-height: 20px; margin: 4px 0 0; font-size: 14px; }
   #btn-quitter { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); width: auto; margin: 0;
@@ -129,7 +145,7 @@
 <div id="ecran-menu" class="ecran">
   <div class="carte">
     <h1>MOTOS <span>LUMIÈRE</span></h1>
-    <p class="sous-titre">Duel néon en ligne pour deux pilotes</p>
+    <p class="sous-titre">Course néon en ligne, de 1 à 4 pilotes</p>
 
     <div id="menu-invitation" class="message info cache"></div>
 
@@ -139,7 +155,7 @@
     <label>Circuit <span class="aide">(en multijoueur, c'est le créateur de la partie qui choisit)</span></label>
     <div id="choix-circuit" class="circuits"></div>
 
-    <label>Nombre de tours <span class="aide">(choisi par le créateur de la partie)</span></label>
+    <label>Nombre de tours <span class="aide">(en multijoueur, choisi par le créateur de la partie)</span></label>
     <div class="compteur">
       <button type="button" id="btn-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
       <span class="valeur" id="val-tours">1 tour</span>
@@ -157,7 +173,8 @@
       <div id="perso-nom" class="perso-nom"></div>
     </div>
 
-    <button id="btn-creer">Créer une partie</button>
+    <p class="titre-section">Multijoueur <span class="aide">(2 à 4 joueurs)</span></p>
+    <button id="btn-creer" style="margin-top:6px">Créer une partie</button>
 
     <p class="ou">— ou rejoindre avec un code —</p>
     <div class="ligne" style="margin-top:8px">
@@ -165,7 +182,8 @@
       <button id="btn-rejoindre" class="orange">Rejoindre</button>
     </div>
 
-    <button id="btn-solo" class="secondaire">Entraînement solo</button>
+    <p class="titre-section">Solo <span class="aide">(1 joueur)</span></p>
+    <button id="btn-solo" class="secondaire" style="margin-top:6px">Entraînement solo</button>
 
     <div id="menu-message" class="message cache"></div>
 
@@ -177,7 +195,10 @@
         <li><kbd>Espace</kbd> boost (jauge qui se recharge)</li>
         <li><kbd>D</kbd> tirer (munitions dans les boîtes jaunes : Léger 1 par boîte, 4 max · Moyen 2, 6 max · Lourd 4, 10 max)</li>
         <li><kbd>Échap</kbd> quitter la partie</li>
-        <li>Course de 1 à 9 tours : le meilleur temps total gagne. Un tir réussi divise la vitesse de l'adversaire par deux pendant 1,5 s.</li>
+        <li>Course de 1 à 9 tours : le meilleur temps total gagne. Un tir réussi divise la vitesse de l'adversaire touché par deux pendant 1,5 s.</li>
+        <li><b>Multijoueur (2 à 4)</b> : crée une partie et envoie le lien ou le code. Dans le salon, chacun choisit son véhicule
+          puis clique sur <b>Prêt</b> ; le créateur choisit circuit et tours, puis <b>Lance la course</b>. Après l'arrivée du premier,
+          les autres ont 30 s pour finir (sinon « Non classé »).</li>
         <li>Véhicules : <b>Léger</b> (petit, nerveux, très maniable, un peu moins rapide, se fait bousculer), <b>Moyen</b> (équilibré),
           <b>Lourd</b> (grand, lent à démarrer, un peu plus rapide, pousse fort, mais plus facile à toucher)</li>
         <li><b>Lune Rouge</b> : fonce dans les rochers pour les briser (un Lourd y arrive facilement, un Moyen lancé aussi,
@@ -190,28 +211,45 @@
     <details id="reglages-test">
       <summary>Réglages test</summary>
       <label for="curseur-taille">Taille des motos : <b id="val-taille">100 %</b>
-        <span class="aide">(tous les véhicules ; en multijoueur, la valeur du créateur s'applique aux deux)</span></label>
+        <span class="aide">(tous les véhicules ; en multijoueur, la valeur du créateur s'applique à tous)</span></label>
       <input id="curseur-taille" type="range" min="80" max="150" step="5" value="100">
     </details>
   </div>
 </div>
 
-<!-- ======================= ÉCRAN : SALON (hôte / invité) ======================= -->
+<!-- ======================= ÉCRAN : SALON D'ATTENTE (créateur / invités) ======================= -->
 <div id="ecran-salon" class="ecran cache">
   <div class="carte">
     <h2 id="salon-titre">Partie créée</h2>
     <div id="salon-bloc-code">
-      <p class="sous-titre" style="margin-bottom:0">Code à dicter à ton adversaire :</p>
+      <p class="sous-titre" style="margin-bottom:0">Code à donner aux autres joueurs (jusqu'à 3) :</p>
       <div class="code-geant" id="salon-code">····</div>
       <input id="salon-lien" class="lien" type="text" readonly>
       <button id="btn-copier">Copier le lien</button>
     </div>
+    <div id="salon-reglages" class="cache">
+      <label for="salon-choix-circuit">Circuit et nombre de tours</label>
+      <div class="ligne-reglages">
+        <select id="salon-choix-circuit"></select>
+        <div class="compteur">
+          <button type="button" id="salon-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
+          <span class="valeur" id="salon-val-tours">1 tour</span>
+          <button type="button" id="salon-tours-plus" class="secondaire" aria-label="Un tour de plus">+</button>
+        </div>
+      </div>
+    </div>
     <p class="circuit-info" id="salon-circuit"></p>
-    <p class="salon-details" id="salon-details"></p>
+    <label>Joueurs</label>
+    <ul id="salon-joueurs" class="joueurs-salon"></ul>
     <div id="salon-couleur" class="message info cache"></div>
+    <label>Ton véhicule</label>
+    <div id="salon-vehicule" class="vehicules"></div>
+    <p class="salon-details" id="salon-details"></p>
     <p class="attente" id="salon-statut">Connexion au serveur</p>
-    <div id="salon-message" class="message cache"></div>
-    <button id="btn-annuler" class="secondaire">Annuler</button>
+    <div id="salon-message" class="message info cache"></div>
+    <button id="btn-pret" class="cache">Je suis prêt(e)</button>
+    <button id="btn-lancer" class="cache" disabled>Lancer la course</button>
+    <button id="btn-annuler" class="secondaire">Quitter le salon</button>
   </div>
 </div>
 
@@ -279,8 +317,9 @@ const EFFET_POIDS            = 1.0;   // accentue l'écart de poids (exposant du
 const PERTE_VITESSE_CHOC     = 0.10;  // chaque moto perd 10 % de sa vitesse au choc
 const AMORTI_POUSSEE         = 3.5;   // vitesse d'amortissement de la poussée (par seconde)
 const DELAI_ENTRE_CHOCS      = 0.25;  // s, évite d'empiler les chocs
-const DISTANCE_GRILLE        = 90;    // distance entre la grille de départ et la ligne
-const ECART_GRILLE           = 34;    // écart latéral des deux motos sur la grille
+const DISTANCE_GRILLE        = 90;    // distance entre la première place de la grille et la ligne
+const ECART_GRILLE           = 34;    // écart latéral des places de la grille (gauche / droite)
+const PAS_GRILLE             = 36;    // recul de chaque place par rapport à la précédente (grille en quinconce)
 
 // --- Véhicules (chaque joueur choisit le sien) ---
 //  rayon        : taille, utilisée pour le dessin ET les collisions (murs, autre moto, projectiles), en px
@@ -350,7 +389,7 @@ const PAS_SIMULATION   = 1 / 120;     // pas fixe : même physique quel que soit
 const TRAINEE_DUREE    = 0.7;         // s, la traînée s'estompe vite
 const TRAINEE_OPACITE  = 0.22;        // opacité maximale (très discrète)
 const TRAINEE_EPAISSEUR = 3;
-const COULEURS = ['#00f0ff', '#ff8a1f']; // par défaut : joueur 1 cyan, joueur 2 orange
+const COULEURS = ['#00f0ff', '#ff8a1f', '#ff5cc8', '#a96bff']; // par défaut, dans l'ordre d'arrivée : cyan, orange, rose, violet
 // Couleurs proposées dans « Personnaliser » (aucun vert : il est réservé au pseudo Appu)
 const COULEURS_PERSO = [
   { id: 'cyan', nom: 'cyan', c: '#00f0ff' }, { id: 'orange', nom: 'orange', c: '#ff8a1f' },
@@ -374,6 +413,8 @@ const EXTRAPOLATION_MAX_S = 0.5;      // on n'extrapole jamais plus loin que ça
 const SEUIL_TELEPORTATION = 300;      // au-delà de cet écart (px), on recale d'un coup
 const DELAI_DECONNEXION_MS = 8000;    // silence total => adversaire considéré parti
 const COMPTE_A_REBOURS_MS = 4000;     // « Prêt ? » puis 3-2-1
+const NB_JOUEURS_MAX      = 4;        // créateur + 3 invités
+const DELAI_FIN_COURSE_MS = 30000;    // après l'arrivée du premier, les autres ont 30 s pour finir
 const LATENCE_DEBUG_MS    = 300;      // latence aller-retour simulée en mode debug
 
 // Serveurs TURN (relais) : à remplir si la connexion directe échoue sur certains
@@ -2080,8 +2121,7 @@ function dessinerLuneAnimee(now, vue) {
 function majPoussiere(dt) {
   const d = Circuit.decor;
   if (!d || !d.poussiere) return;
-  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
-  for (const m of motos) {
+  for (const m of jeu.motos) {
     if (m.v < 120 || d.poussiere.length > 260 || Math.random() > m.v / 900) continue;
     const dos = m.rayon * 0.9, lat = (Math.random() - 0.5) * m.rayon;
     d.poussiere.push({ x: m.x - Math.cos(m.a) * dos - Math.sin(m.a) * lat, y: m.y - Math.sin(m.a) * dos + Math.cos(m.a) * lat,
@@ -2170,13 +2210,13 @@ function casserRocher(i, tc, now, parMoi) {
   jeu.flashs.push({ x: r.x, y: r.y, t: now, couleur: '#ff7a3a', petit: true });
   if (parMoi) {
     jeu.nbRochersCasses++;
-    if (jeu.mode === 'duo') envoyerFiable({ t: 'rocher', r: jeu.idCourse, i, tc });
+    if (jeu.mode === 'multi') diffuser('rocher', { r: jeu.idCourse, i, tc });
   }
 }
 
 // À chaque pas : position des crabes, réapparition des rochers, chocs de MA moto
 function majPieges(now, tc, enCourse) {
-  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+  const motos = jeu.motos;
   (Circuit.crabes || []).forEach((cr, i) => {
     const p = positionCrabe(cr, tc);
     jeu.crabesPos[i] = p;
@@ -2341,8 +2381,8 @@ const borne = (v, a, b) => v < a ? a : v > b ? b : v;
 const angleDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
 const AUCUNE_COMMANDE = { gauche: false, droite: false, haut: false, bas: false, boost: false };
 
-function nouvelleMoto(slot, type) {
-  const m = { slot, x: 0, y: 0, a: 0, v: 0, w: 0, jauge: 1, fb: 0, boostActif: false,
+function nouvelleMoto(slot, type, place = slot) {
+  const m = { slot, place, x: 0, y: 0, a: 0, v: 0, w: 0, jauge: 1, fb: 0, boostActif: false,
     kx: 0, ky: 0, progres: 0, sPrec: 0, arrivee: false, contactMur: 0, cooldownChoc: 0,
     dernierChoc: -1e9, traine: [], tTraine: 0, cam: null, cooldownPiege: 0,
     munitions: 0, dernierTir: -1e9, ralentiJusqua: 0, immuniteJusqua: 0, ralenti: false, immun: false,
@@ -2362,9 +2402,13 @@ function appliquerVehicule(m, type) {
   m.poids = v.poids; m.acceleration = v.acceleration; m.croisiere = v.croisiere; m.rotation = v.rotation;
 }
 
+// Grille de départ : jusqu'à 4 places en quinconce (2 rangées de 2), toutes derrière la ligne.
+// Place 0 (le créateur) à gauche devant, place 1 à droite un peu en retrait, etc.
+const placeGrille = (place) => ({ recul: DISTANCE_GRILLE + place * PAS_GRILLE, lat: place % 2 ? -ECART_GRILLE : ECART_GRILLE });
 function placerSurGrille(m) {
-  const p = pointA(Circuit.L - DISTANCE_GRILLE);
-  const lat = m.slot === 0 ? ECART_GRILLE : -ECART_GRILLE; // joueur 1 à gauche, joueur 2 à droite
+  const g = placeGrille(m.place || 0);
+  const p = pointA(Circuit.L - g.recul);
+  const lat = g.lat;
   m.x = p.x + Math.sin(p.a) * lat;
   m.y = p.y - Math.cos(p.a) * lat;
   m.a = p.a; m.v = 0; m.w = 0; m.jauge = 1; m.fb = 0; m.boostActif = false;
@@ -2479,7 +2523,7 @@ function ramasserBoites(tc) {
     b.prise = tc;
     jeu.nbBoites++;
     etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
-    if (jeu.mode === 'duo') envoyerFiable({ t: 'boite', r: jeu.idCourse, i, tc });
+    if (jeu.mode === 'multi') diffuser('boite', { r: jeu.idCourse, i, tc });
   });
 }
 
@@ -2494,7 +2538,7 @@ function tirer(now, tc) {
     x: m.x + Math.cos(m.a) * 22 * m.echelleDessin, y: m.y + Math.sin(m.a) * 22 * m.echelleDessin, a: m.a, v: VITESSE_PROJECTILE, ne: tc, mort: false };
   jeu.projectiles.push(p);
   jeu.nbTirs++;
-  if (jeu.mode === 'duo') envoyerFiable({ t: 'tir', r: jeu.idCourse, id: p.id,
+  if (jeu.mode === 'multi') diffuser('tir', { r: jeu.idCourse, id: p.id,
     x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, a: Math.round(p.a * 1e4) / 1e4, v: p.v, tc });
 }
 
@@ -2510,7 +2554,7 @@ function avancerProjectile(p, dt) {
 // C'est la victime qui détecte qu'elle est touchée (jamais par son propre tir)
 function verifierImpact(p, now) {
   const moi = jeu.moi;
-  if (!p.mort && jeu.mode === 'duo' && p.proprio !== jeu.slotMoi && !moi.arrivee
+  if (!p.mort && jeu.mode === 'multi' && p.proprio !== jeu.slotMoi && !moi.arrivee
       && now >= moi.ralentiJusqua && now >= moi.immuniteJusqua
       && Math.hypot(p.x - moi.x, p.y - moi.y) < moi.rayon + RAYON_PROJECTILE) {
     etreTouche(p, now);
@@ -2535,7 +2579,7 @@ function etreTouche(p, now) {
   m.v *= FACTEUR_RALENTI;
   jeu.nbTouchesRecues++;
   explosion(m.x, m.y, couleurSlot(m.slot));
-  envoyerFiable({ t: 'touche', r: jeu.idCourse, id: p.id, x: Math.round(m.x), y: Math.round(m.y) });
+  diffuser('touche', { r: jeu.idCourse, id: p.id, x: Math.round(m.x), y: Math.round(m.y) });
 }
 
 // --- Effets visuels : éclats et flash ---
@@ -2567,20 +2611,43 @@ function majParticules(dt) {
 }
 
 /* =====================================================================
-   4. RÉSEAU — PeerJS, ping/horloge, états, messages fiables
+   4. RÉSEAU — 1 à 4 joueurs, en étoile autour du créateur (PeerJS)
+   ---------------------------------------------------------------------
+   • Chaque invité est relié au créateur de la partie (l'« hôte »), qui relaie
+     à tous les autres les messages de chacun. Pas d'arbitre pour la physique :
+     chaque joueur fait autorité sur SA moto.
+   • Deux couches :
+     - la liaison (une par connexion) : ping/pong et horloge, accusés de
+       réception, renvoi des messages « fiables » ;
+     - le jeu : des messages typés { t: type, de: slot émetteur, pour?: slot, … }
+       diffusés à tous avec diffuser(type, données), ou envoyés à un seul joueur
+       avec envoyerA(slot, type, données). Chaque type a son gestionnaire,
+       déclaré avec surMessage(type, fonction).
+     Pour partager un nouvel objet (bombe, ennemi, caisse…), il suffit de diffuser
+     un nouveau type de message et de déclarer son gestionnaire : le relais par
+     l'hôte, l'accusé de réception et l'anti-doublon sont automatiques.
+   • Horloge commune = celle de l'hôte. Les horodatages partagés sont en « temps
+     de course » (tc = horloge commune − départ) ou en horloge commune.
    ===================================================================== */
 
+// Messages destinés à l'hôte seul (jamais relayés aux autres invités)
+const MESSAGES_POUR_HOTE = new Set(['hello', 'joueur', 'bye', 'e']);
+
 const Reseau = {
-  peer: null, conn: null, estHote: false, code: '',
-  latenceDebug: 0,             // latence aller-retour simulée (ms), 0 = désactivée
-  rtt: null,                   // ping lissé (ms)
-  decalage: 0,                 // horloge adverse − mon horloge (ms)
-  echantillons: [],            // mesures {rtt, decalage}
-  dernierRecu: 0, dernierPing: 0, dernierEnvoiEtat: 0,
-  seq: 0, dernierSeqAdv: -1,
-  fid: 0, enAttente: new Map(), recus: new Set(),
+  peer: null, estHote: false, code: '',
+  latenceDebug: 0,           // latence aller-retour simulée sur chaque connexion (ms), 0 = désactivée
+  liens: new Map(),          // liens admis. Hôte : slot de l'invité -> lien. Invité : 0 -> lien vers l'hôte
+  enAdmission: new Set(),    // hôte : connexions ouvertes, pas encore admises dans le salon
+  rtt: null,                 // invité : mon ping vers l'hôte (ms, lissé)
+  decalage: 0,               // horloge de l'hôte − mon horloge (ms) ; 0 chez l'hôte
+  echantillons: [],          // invité : mesures { rtt, dec } vers l'hôte
+  dernierEnvoiEtat: 0, dernierEnvoiPings: 0, seq: 0,
   minuteur: null, fermetureVolontaire: false, delaiConnexion: null,
 };
+const horlogeCommune = (now = performance.now()) => now + Reseau.decalage;
+
+const GESTIONNAIRES = Object.create(null);
+function surMessage(type, fn) { GESTIONNAIRES[type] = fn; }
 
 function optionsPeer() {
   const o = Object.assign({ debug: 0 }, PEERJS_OPTIONS);
@@ -2594,251 +2661,202 @@ function genererCode() {
   return c;
 }
 
+// --- Couche liaison ---
+function creerLien(conn) {
+  return { conn, slot: -1, ferme: false, fid: 0, enAttente: new Map(), recus: new Set(),
+    rtt: null, echantillons: [], dernierRecu: performance.now(), dernierPing: 0 };
+}
+
 // Envoi brut (avec latence artificielle en mode debug : moitié à l'aller, moitié au retour, + gigue)
-function envoyer(msg) {
-  const c = Reseau.conn;
-  if (!c || !c.open) return;
+function envoyerSurLien(lien, msg) {
+  const c = lien.conn;
+  if (!c || !c.open || lien.ferme) return;
   const go = () => { try { if (c.open) c.send(msg); } catch (e) { /* canal fermé */ } };
   if (Reseau.latenceDebug > 0) setTimeout(go, Math.max(0, Reseau.latenceDebug / 2 + (Math.random() - 0.5) * 30));
   else go();
 }
 
-// Envoi « fiable » : renvoyé tant que l'autre n'a pas accusé réception (le canal ne l'est pas).
-function envoyerFiable(msg) {
-  if (!Reseau.conn) return;
-  msg.fid = ++Reseau.fid;
-  Reseau.enAttente.set(msg.fid, { msg, t: performance.now() });
-  envoyer(msg);
+// Envoi « fiable » : renvoyé tant que l'autre bout n'a pas accusé réception (le canal ne l'est pas)
+function envoyerFiableSurLien(lien, msg) {
+  const m = Object.assign({}, msg, { fid: ++lien.fid });
+  lien.enAttente.set(m.fid, { msg: m, t: performance.now() });
+  envoyerSurLien(lien, m);
+}
+const envoyerLien = (lien, msg, fiable) => fiable ? envoyerFiableSurLien(lien, msg) : envoyerSurLien(lien, msg);
+
+// --- Couche jeu ---
+// À tous les autres joueurs (un invité l'envoie à l'hôte, qui relaie)
+function diffuser(t, donnees = {}, fiable = true) {
+  if (jeu.mode === 'solo' || !Reseau.liens.size) return;
+  const msg = Object.assign({ t, de: jeu.slotMoi }, donnees);
+  for (const lien of Reseau.liens.values()) envoyerLien(lien, msg, fiable);
+}
+// À un seul joueur (relayé par l'hôte si besoin)
+function envoyerA(slot, t, donnees = {}, fiable = true) {
+  const lien = Reseau.liens.get(Reseau.estHote ? slot : 0);
+  if (lien) envoyerLien(lien, Object.assign({ t, de: jeu.slotMoi, pour: slot }, donnees), fiable);
+}
+
+function recevoirSurLien(lien, m) {
+  const now = performance.now();
+  lien.dernierRecu = now;
+  if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  if (m.t !== 'ack' && m.fid !== undefined) {   // message fiable : accusé + anti-doublon
+    envoyerSurLien(lien, { t: 'ack', af: m.fid });
+    if (lien.recus.has(m.fid)) return;
+    lien.recus.add(m.fid);
+  }
+  switch (m.t) {
+    case 'ping': envoyerSurLien(lien, { t: 'pong', c: m.c, s: performance.now() }); return;
+    case 'pong': mesurerPing(lien, m, now); return;
+    case 'ack': lien.enAttente.delete(m.af); return;
+  }
+  if (Reseau.estHote) {
+    if (lien.slot < 0 && m.t !== 'hello') return;          // pas encore admis dans le salon
+    if (lien.slot >= 0) m.de = lien.slot;                   // l'hôte sait qui parle
+    // Relais vers les autres invités (même fiabilité que le message reçu)
+    if (!MESSAGES_POUR_HOTE.has(m.t)) {
+      const fiable = m.fid !== undefined, copie = Object.assign({}, m);
+      delete copie.fid;
+      if (m.pour !== undefined) {
+        const l = m.pour !== 0 && Reseau.liens.get(m.pour);
+        if (l) envoyerLien(l, copie, fiable);
+      } else {
+        for (const [s, l] of Reseau.liens) if (s !== lien.slot) envoyerLien(l, copie, fiable);
+      }
+    }
+    if (m.pour !== undefined && m.pour !== 0) return;       // pas pour moi
+  }
+  const fn = GESTIONNAIRES[m.t];
+  if (fn) fn(m, now, lien);
+}
+
+function mesurerPing(lien, m, now) {
+  const rtt = now - m.c;
+  const dec = m.s + rtt / 2 - now;                // horloge d'en face − la mienne
+  lien.echantillons.push({ rtt, dec });
+  if (lien.echantillons.length > 15) lien.echantillons.shift();
+  lien.rtt = lien.rtt === null ? rtt : lien.rtt * 0.8 + rtt * 0.2;
+  if (!Reseau.estHote) {
+    // Le décalage le plus fiable est celui mesuré avec le plus petit aller-retour
+    let meilleur = lien.echantillons[0];
+    for (const e of lien.echantillons) if (e.rtt < meilleur.rtt) meilleur = e;
+    Reseau.decalage = meilleur.dec;
+    Reseau.rtt = lien.rtt;
+    Reseau.echantillons = lien.echantillons;
+    if (jeu.mode === 'salon') majSalonUI();
+  }
 }
 
 function demarrerMinuteurReseau() {
-  clearInterval(Reseau.minuteur);
+  if (Reseau.minuteur) return;
   Reseau.minuteur = setInterval(() => {
     const now = performance.now();
-    if (now - Reseau.dernierPing >= INTERVALLE_PING_MS) { Reseau.dernierPing = now; envoyer({ t: 'ping', c: now }); }
-    const delaiRenvoi = Math.max(400, (Reseau.rtt || 300) * 1.5);
-    for (const att of Reseau.enAttente.values()) if (now - att.t > delaiRenvoi) { att.t = now; envoyer(att.msg); }
-    if (Reseau.dernierRecu && now - Reseau.dernierRecu > DELAI_DECONNEXION_MS) adversaireParti("Plus aucune nouvelle de ton adversaire depuis quelques secondes.");
+    for (const lien of [...Reseau.liens.values(), ...Reseau.enAdmission]) {
+      if (now - lien.dernierPing >= INTERVALLE_PING_MS) { lien.dernierPing = now; envoyerSurLien(lien, { t: 'ping', c: now }); }
+      const delaiRenvoi = Math.max(400, (lien.rtt || 300) * 1.5);
+      for (const att of lien.enAttente.values()) if (now - att.t > delaiRenvoi) { att.t = now; envoyerSurLien(lien, att.msg); }
+      if (now - lien.dernierRecu > DELAI_DECONNEXION_MS) lienFerme(lien, 'silence');
+    }
+    // Hôte : ping de chaque joueur, une fois par seconde
+    if (Reseau.estHote && now - Reseau.dernierEnvoiPings >= 1000) {
+      Reseau.dernierEnvoiPings = now;
+      const l = [];
+      for (const [s, lien] of Reseau.liens) {
+        if (jeu.joueurs[s]) jeu.joueurs[s].rtt = lien.rtt;
+        l.push([s, lien.rtt === null ? -1 : Math.round(lien.rtt)]);
+      }
+      diffuser('pings', { l }, false);
+      if (jeu.mode === 'salon') majSalonUI();
+    }
   }, 100);
 }
 
-function brancherConnexion(c) {
-  c.on('open', () => {
-    clearTimeout(Reseau.delaiConnexion);
-    Reseau.conn = c;
-    Reseau.dernierRecu = performance.now();
+// versHote : connexion d'un invité vers l'hôte (sinon : connexion reçue par l'hôte)
+function brancherConnexion(conn, versHote) {
+  const lien = creerLien(conn);
+  conn.on('open', () => {
+    lien.dernierRecu = performance.now();
     demarrerMinuteurReseau();
-    if (!Reseau.estHote) {
-      majSalon('Connecté ! Préparation de la course');
-      envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi, co: jeu.couleurMoi });
-    } else {
-      majSalon('Adversaire trouvé ! Préparation de la course');
-    }
+    if (versHote) {
+      clearTimeout(Reseau.delaiConnexion);
+      lien.slot = 0;
+      Reseau.liens.set(0, lien);
+      majSalon('Connecté ! Entrée dans le salon');
+      envoyerFiableSurLien(lien, { t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi, co: jeu.couleurMoi });
+    } else Reseau.enAdmission.add(lien);
   });
-  c.on('data', recevoir);
-  c.on('close', () => adversaireParti("Ton adversaire a quitté la partie."));
-  c.on('error', (e) => console.warn('Erreur de connexion', e));
+  conn.on('data', (m) => recevoirSurLien(lien, m));
+  conn.on('close', () => lienFerme(lien, 'ferme'));
+  conn.on('error', (e) => console.warn('Erreur de connexion', e));
+  return lien;
 }
 
-function recevoir(m) {
-  const now = performance.now();
-  Reseau.dernierRecu = now;
-  if (!m || typeof m !== 'object') return;
-  if (m.t !== 'ack' && m.fid !== undefined) {  // message fiable : accusé + anti-doublon
-    envoyer({ t: 'ack', af: m.fid });
-    if (Reseau.recus.has(m.fid)) return;
-    Reseau.recus.add(m.fid);
+// Une connexion se termine (départ volontaire, fermeture ou silence prolongé)
+function lienFerme(lien, raison) {
+  if (lien.ferme) return;
+  lien.ferme = true;
+  try { lien.conn.close(); } catch (e) {}
+  if (Reseau.fermetureVolontaire) return;
+  if (Reseau.enAdmission.delete(lien)) return;
+  if (!Reseau.estHote) {
+    hotePerdu(raison === 'bye' ? 'Le créateur de la partie a quitté la partie.'
+      : 'La connexion avec le créateur de la partie a été perdue.');
+    return;
   }
-  switch (m.t) {
-    case 'ping': envoyer({ t: 'pong', c: m.c, s: performance.now() }); break;
-    case 'pong': {
-      const rtt = now - m.c;
-      const dec = m.s + rtt / 2 - now;          // horloge adverse − la mienne
-      Reseau.echantillons.push({ rtt, dec });
-      if (Reseau.echantillons.length > 15) Reseau.echantillons.shift();
-      // Le décalage le plus fiable est celui mesuré avec le plus petit aller-retour
-      let meilleur = Reseau.echantillons[0];
-      for (const e of Reseau.echantillons) if (e.rtt < meilleur.rtt) meilleur = e;
-      Reseau.decalage = meilleur.dec;
-      Reseau.rtt = Reseau.rtt === null ? rtt : Reseau.rtt * 0.8 + rtt * 0.2;
-      break;
-    }
-    case 'ack': Reseau.enAttente.delete(m.af); break;
-    case 'e':                                   // état de la moto adverse
-      if (m.r !== jeu.idCourse) return;
-      if (m.q <= Reseau.dernierSeqAdv) return;  // paquet plus ancien que le dernier reçu : ignoré
-      Reseau.dernierSeqAdv = m.q;
-      jeu.etatAdv = m;
-      break;
-    case 'hello':
-      jeu.nomAdv = String(m.nom || 'Adversaire').trim().slice(0, 14) || 'Adversaire';
-      jeu.vehAdv = VEHICULES[m.v] ? m.v : VEHICULE_DEFAUT;
-      jeu.couleurAdv = couleurPerso(m.co) ? m.co : '';      // seules les couleurs proposées sont acceptées (pas de vert)
-      majCouleurs(true);
-      if (Reseau.estHote) {
-        // L'hôte répond avec son pseudo, son véhicule, sa couleur ET les réglages de la course, puis lance la synchro
-        envoyerFiable({ t: 'hello', nom: jeu.nomMoi, v: jeu.vehMoi, co: jeu.couleurMoi, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle });
-        majSalon(jeu.nomAdv + ' a rejoint la partie ! Synchronisation');
-        attendreSynchroPuisLancer();
-      } else {
-        if (m.c) utiliserCircuit(m.c);
-        appliquerReglagesHote(m);
-        majSalon('Connecté à ' + jeu.nomAdv + ' ! Départ imminent');
-      }
-      majDetailsSalon();
-      break;
-    case 'depart':
-      if (!Reseau.estHote) {
-        appliquerReglagesHote(m);
-        if (Array.isArray(m.vh)) jeu.vehicules = m.vh.map((v) => VEHICULES[v] ? v : VEHICULE_DEFAUT);
-        if (jeu.mode === 'salon') { utiliserCircuit(m.c); preparerDuo(); }
-        lancerCourseLocale(m.at - Reseau.decalage, m.r);
-      }
-      break;
-    case 'arrivee':
-      if (m.r === jeu.idCourse) {
-        jeu.tempsAdv = m.temps;
-        jeu.meilleurTourAdv = m.mt >= 0 ? m.mt : null;
-        verifierFinCourse();
-      }
-      break;
-    case 'rejouer':
-      if (m.r === jeu.idCourse) {
-        if (VEHICULES[m.v]) jeu.vehAdv = m.v;   // il a peut-être changé de véhicule
-        jeu.rejouerAdv = true; majResultats(); verifierRejouer();
-      }
-      break;
-    case 'boite': {                             // l'adversaire a pris une boîte
-      if (m.r !== jeu.idCourse || !jeu.boites[m.i]) return;
-      const b = jeu.boites[m.i];
-      // max : les deux joueurs finissent avec la même heure de prise, donc la même réapparition
-      b.prise = b.prise === null ? m.tc : Math.max(b.prise, m.tc);
-      etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
-      break;
-    }
-    case 'rocher': {                            // l'adversaire a brisé un rocher
-      if (m.r !== jeu.idCourse || !jeu.rochers[m.i]) return;
-      const r = jeu.rochers[m.i];
-      if (r.casse !== null && Math.abs(m.tc - r.casse) < PIEGES.REAPPARITION_ROCHER_MS) {
-        // Cassé presque en même temps des deux côtés : on garde la date la plus tardive (même réapparition partout)
-        r.casse = Math.max(r.casse, m.tc);
-        if (r.solide) { r.solide = false; }
-      } else if (r.casse === null || m.tc > r.casse) casserRocher(m.i, m.tc, now, false);
-      break;
-    }
-    case 'tir': {                               // l'adversaire a tiré
-      if (m.r !== jeu.idCourse || jeu.mode !== 'duo') return;
-      const p = { id: m.id, proprio: 1 - jeu.slotMoi, x: m.x, y: m.y, a: m.a, v: m.v, ne: m.tc, mort: false };
-      // On avance le projectile du temps écoulé depuis le tir (latence) pour qu'il soit au bon
-      // endroit, en vérifiant l'impact à chaque petit pas (sinon, à bout portant, il « sauterait » la moto)
-      let retard = Math.min((now - jeu.departA - m.tc) / 1000, DUREE_VIE_PROJECTILE_MS / 1000);
-      verifierImpact(p, now);
-      while (retard > 0 && !p.mort) {
-        const pas = Math.min(PAS_SIMULATION, retard);
-        avancerProjectile(p, pas); retard -= pas;
-        verifierImpact(p, now);
-      }
-      if (!p.mort) jeu.projectiles.push(p);
-      break;
-    }
-    case 'touche': {                            // mon tir a touché l'adversaire
-      if (m.r !== jeu.idCourse || !jeu.adv) return;
-      jeu.projectiles = jeu.projectiles.filter((p) => p.id !== m.id);
-      jeu.nbTouchesInfligees++;
-      explosion(m.x, m.y, couleurSlot(jeu.adv.slot));
-      break;
-    }
-    case 'pleine':
-      quitterReseau();
-      afficherMenu("Cette partie est déjà complète.");
-      break;
-    case 'bye': adversaireParti("Ton adversaire a quitté la partie."); break;
+  if (lien.slot >= 0 && Reseau.liens.get(lien.slot) === lien) {
+    Reseau.liens.delete(lien.slot);
+    retirerJoueur(lien.slot);
   }
-}
-
-function envoyerEtat(now) {
-  if (!Reseau.conn || now - Reseau.dernierEnvoiEtat < 1000 / ENVOIS_PAR_SECONDE) return;
-  Reseau.dernierEnvoiEtat = now;
-  const m = jeu.moi, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
-  envoyer({ t: 'e', q: ++Reseau.seq, ts: now, r: jeu.idCourse,
-    x: r1(m.x), y: r1(m.y), a: r3(m.a), v: r1(m.v), w: r3(m.w), kx: r1(m.kx), ky: r1(m.ky),
-    j: r3(m.jauge), fb: r3(m.fb), b: m.boostActif ? 1 : 0, p: r1(m.progres), f: m.arrivee ? 1 : 0,
-    mu: m.munitions, ra: m.ralenti ? 1 : 0, im: m.immun ? 1 : 0,
-    tf: m.toursFaits, dt: Math.round(m.debutTour), mt: m.meilleurTour === null ? -1 : Math.round(m.meilleurTour) });
-}
-
-// Hôte : on attend quelques mesures de ping (décalage d'horloge fiable) avant le départ.
-function attendreSynchroPuisLancer() {
-  const t0 = performance.now();
-  const verif = () => {
-    if (jeu.mode !== 'salon') return;
-    if (Reseau.echantillons.length >= 3 && performance.now() - t0 > 1200) lancerCourseHote();
-    else setTimeout(verif, 100);
-  };
-  verif();
-}
-
-function lancerCourseHote() {
-  if (jeu.mode === 'salon') preparerDuo();
-  const r = jeu.idCourse + 1;
-  const at = performance.now() + COMPTE_A_REBOURS_MS;  // instant absolu du départ (horloge de l'hôte)
-  jeu.vehicules = [jeu.vehMoi, jeu.vehAdv];             // l'hôte a toujours le slot 0
-  envoyerFiable({ t: 'depart', at, r, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle, vh: jeu.vehicules });
-  lancerCourseLocale(at, r);
 }
 
 function creerPartie() {
   Reseau.estHote = true;
   Reseau.code = genererCode();
+  jeu.slotMoi = 0;
+  jeu.compteurArrivees = 0;
+  jeu.joueurs = [nouveauJoueur(0, jeu.nomMoi, jeu.vehMoi, jeu.couleurMoi, ++jeu.compteurArrivees), null, null, null];
+  jeu.joueurs[0].pret = true;                 // le créateur est prêt : c'est lui qui lance
+  attribuerCouleurs();
   const peer = new Peer(PREFIXE_PEER + Reseau.code, optionsPeer());
   Reseau.peer = peer;
   afficherSalon(true);
-  majDetailsSalon();
   peer.on('open', () => {
     $('salon-code').textContent = Reseau.code;
     $('salon-lien').value = lienPartie(Reseau.code);
-    majSalon("En attente de ton adversaire");
+    majSalon("En attente des autres joueurs (jusqu'à 3)");
+    demarrerMinuteurReseau();
   });
-  peer.on('connection', (c) => {
-    if (Reseau.conn) {  // déjà un adversaire : on refuse poliment
-      c.on('open', () => { c.send({ t: 'pleine' }); setTimeout(() => c.close(), 500); });
-      return;
-    }
-    brancherConnexion(c);
-  });
+  peer.on('connection', (c) => brancherConnexion(c, false));
   peer.on('error', (e) => {
     if (e.type === 'unavailable-id') { peer.destroy(); creerPartie(); return; } // code déjà pris : on en tire un autre
     erreurReseau(e);
   });
-  peer.on('disconnected', () => { if (!Reseau.conn && !peer.destroyed) try { peer.reconnect(); } catch (e) {} });
+  peer.on('disconnected', () => { if (!peer.destroyed) try { peer.reconnect(); } catch (e) {} });
 }
 
 function rejoindrePartie(code) {
   Reseau.estHote = false;
   Reseau.code = code;
+  jeu.slotMoi = -1;
+  jeu.joueurs = [null, null, null, null];
   const peer = new Peer(optionsPeer());
   Reseau.peer = peer;
   afficherSalon(false);
-  $('salon-circuit').textContent = 'Circuit : choisi par le créateur de la partie';
-  $('salon-details').textContent = '';
   majSalon('Connexion à la partie ' + code);
   peer.on('open', () => {
-    const c = peer.connect(PREFIXE_PEER + code, { reliable: false, serialization: 'json' });
-    brancherConnexion(c);
-    Reseau.delaiConnexion = setTimeout(() => {
-      if (!Reseau.conn) erreurReseau({ type: 'delai' });
-    }, 15000);
+    brancherConnexion(peer.connect(PREFIXE_PEER + code, { reliable: false, serialization: 'json' }), true);
+    Reseau.delaiConnexion = setTimeout(() => { if (!Reseau.liens.size) erreurReseau({ type: 'delai' }); }, 15000);
   });
   peer.on('error', erreurReseau);
 }
 
 function erreurReseau(e) {
   console.warn('PeerJS :', e && e.type, e);
-  if (jeu.mode === 'duo') {
-    // Perdre le serveur de mise en relation n'est pas grave une fois la liaison directe établie
-    if (Reseau.conn && Reseau.conn.open) return;
-    adversaireParti("La connexion a été interrompue."); return;
-  }
+  // Perdre le serveur de mise en relation n'est pas grave une fois les liaisons directes établies
+  if (Reseau.liens.size && [...Reseau.liens.values()].some((l) => l.conn.open)) return;
+  if (jeu.mode === 'multi') { hotePerdu('La connexion a été interrompue.'); return; }
+  if (Reseau.estHote && e && (e.type === 'network' || e.type === 'server-error') && jeu.mode === 'salon' && Reseau.code && $('salon-code').textContent === Reseau.code) return;
   const messages = {
     'peer-unavailable': "Partie introuvable : vérifie le code (ou la partie a été fermée).",
     'network': "Impossible de joindre le serveur de mise en relation. Vérifie ta connexion internet.",
@@ -2854,54 +2872,75 @@ function quitterReseau() {
   Reseau.fermetureVolontaire = true;
   clearInterval(Reseau.minuteur);
   clearTimeout(Reseau.delaiConnexion);
-  try { if (Reseau.conn) Reseau.conn.close(); } catch (e) {}
+  for (const l of [...Reseau.liens.values(), ...Reseau.enAdmission]) { l.ferme = true; try { l.conn.close(); } catch (e) {} }
   try { if (Reseau.peer) Reseau.peer.destroy(); } catch (e) {}
-  Object.assign(Reseau, { peer: null, conn: null, rtt: null, decalage: 0, echantillons: [],
-    dernierRecu: 0, dernierSeqAdv: -1, enAttente: new Map(), recus: new Set() });
+  Object.assign(Reseau, { peer: null, liens: new Map(), enAdmission: new Set(), rtt: null, decalage: 0,
+    echantillons: [], minuteur: null, estHote: false });
+  jeu.courseEnCours = false;
   setTimeout(() => { Reseau.fermetureVolontaire = false; }, 0);
 }
 
-function adversaireParti(texte) {
+// Invité : le créateur est parti, ou plus de nouvelles de lui (pas de migration d'hôte)
+function hotePerdu(texte) {
   if (Reseau.fermetureVolontaire || jeu.mode === 'menu' || jeu.mode === 'deconnecte') return;
-  if (jeu.mode !== 'duo') {               // encore au salon
-    quitterReseau();
-    afficherMenu(texte);
-    return;
-  }
-  jeu.mode = 'deconnecte';
+  const enCourse = jeu.mode === 'multi';
   quitterReseau();
+  if (!enCourse) { afficherMenu(texte + ' Retour au menu.'); return; }
+  jeu.mode = 'deconnecte';
   cacher('ecran-resultats');
-  $('alerte-titre').textContent = 'Adversaire déconnecté';
-  $('alerte-texte').textContent = texte;
+  $('alerte-titre').textContent = 'Partie terminée';
+  $('alerte-texte').textContent = texte + ' Retour au menu.';
   montrer('ecran-alerte');
 }
 
 /* =====================================================================
-   ÉTAT DU JEU ET BOUCLE PRINCIPALE
+   ÉTAT DU JEU, JOUEURS ET BOUCLE PRINCIPALE
    ===================================================================== */
 
 const jeu = {
-  mode: 'menu',          // 'menu' | 'salon' | 'solo' | 'duo' | 'deconnecte'
+  mode: 'menu',          // 'menu' | 'salon' | 'solo' | 'multi' | 'deconnecte'
   phase: 'attente',      // 'attente' | 'compte' | 'course'
   circuitId: CIRCUITS[0].id,
-  moi: null, adv: null, etatAdv: null,
-  slotMoi: 0, nomMoi: 'Pilote', nomAdv: 'Adversaire',
-  idCourse: 0, departA: 0, monTemps: null, tempsAdv: null,
-  rejouerMoi: false, rejouerAdv: false,
+  moi: null,             // ma moto
+  motos: [], autres: [], // toutes les motos de la course / celles des autres
+  joueurs: [null, null, null, null],   // par slot (0 = créateur) : pseudo, véhicule, couleur, prêt, moto, état reçu…
+  grille: [],            // slots dans l'ordre de la grille de départ (ordre d'arrivée dans le salon)
+  slotMoi: 0, nomMoi: 'Pilote',
+  compteurArrivees: 0,   // hôte : ordre d'arrivée dans le salon
+  pretMoi: false,        // invité : « Prêt » coché dans le salon
+  courseEnCours: false,  // hôte : une course est lancée (on refuse les nouveaux)
+  idCourse: 0, departA: 0, monTemps: null,
+  termine: false, finDelai: null, classementFinal: null,
+  avis: [],              // petits messages affichés pendant la course (« Appu a quitté la course »)
   boites: [], projectiles: [], particules: [], flashs: [], coeursFx: [],
   rochers: [], crabesPos: [], crabesLeve: [],      // pièges (Lune Rouge)
   nbRochersCasses: 0, nbChocsCrabes: 0,
-  couleurMoi: '', couleurAdv: '',                   // couleurs choisies (« Personnaliser »), '' = couleur par défaut
-  couleurs: [COULEURS[0], COULEURS[1]],             // couleur réelle de chaque slot pour la course
+  couleurMoi: '',                                   // couleur choisie (« Personnaliser »), '' = couleur par défaut
+  couleurs: [...COULEURS],                          // couleur réelle de chaque slot pour la course
   boucleSuspendue: false,                           // tests : simulation pilotée à la main
   demandeTir: false, videJusqua: 0, compteurTirs: 0,
   nbChocs: 0, nbBoites: 0, nbTirs: 0, nbTouchesRecues: 0, nbTouchesInfligees: 0,
   nbTours: 1,            // nombre de tours de la course (choisi par le créateur)
   echelle: 1,            // taille globale des motos (réglage test du créateur)
-  vehMoi: VEHICULE_DEFAUT, vehAdv: VEHICULE_DEFAUT,
-  vehicules: [VEHICULE_DEFAUT, VEHICULE_DEFAUT],   // véhicule de chaque slot pour la course en cours
-  meilleurTourAdv: null,
+  vehMoi: VEHICULE_DEFAUT,
 };
+
+const nettoyerNom = (n) => String(n || 'Pilote').trim().slice(0, 14) || 'Pilote';
+function nouveauJoueur(slot, nom, v, co, ordre) {
+  return { slot, nom: nettoyerNom(nom), veh: VEHICULES[v] ? v : VEHICULE_DEFAUT, co: couleurPerso(co) ? co : '',
+    pret: false, ordre, rtt: null, couleur: COULEURS[slot], change: false,
+    moto: null, etat: null, dernierSeq: -1, etatAFaireSuivre: null, temps: null, mt: null };
+}
+const nomSlot = (slot) => slot === jeu.slotMoi ? jeu.nomMoi : ((jeu.joueurs[slot] || {}).nom || 'Pilote');
+const joueursPresents = () => jeu.joueurs.filter(Boolean).sort((a, b) => a.ordre - b.ordre);
+
+// Listes de motos de la course (recalculées au départ et quand quelqu'un s'en va)
+function majListeMotos() {
+  jeu.motos = jeu.mode === 'multi'
+    ? jeu.grille.map((s) => jeu.joueurs[s]).filter((j) => j && j.moto).map((j) => j.moto)
+    : (jeu.moi ? [jeu.moi] : []);
+  jeu.autres = jeu.motos.filter((m) => m !== jeu.moi);
+}
 
 // Invité : réglages de la course décidés par le créateur (tours, taille globale)
 function appliquerReglagesHote(m) {
@@ -2909,10 +2948,16 @@ function appliquerReglagesHote(m) {
   if (m.ech !== undefined) jeu.echelle = borne(+m.ech || 1, TAILLE_GLOBALE_MIN / 100, TAILLE_GLOBALE_MAX / 100);
 }
 
+function afficherAvis(texte) {
+  jeu.avis.push({ texte, t: performance.now() });
+  if (jeu.avis.length > 4) jeu.avis.shift();
+  if (jeu.mode === 'salon') { $('salon-message').textContent = texte; montrer('salon-message'); }
+}
+
 // --- Couleurs des joueurs ---
 // Pseudo « Appu » : vert néon (exclusif). Pseudo « PD » : arc-en-ciel. Sinon : la couleur choisie
-// dans « Personnaliser », ou cyan / orange par défaut. Si les deux ont la même, celui qui a rejoint
-// (slot 1) reçoit une autre couleur pour cette course. Calcul identique sur les deux écrans.
+// dans « Personnaliser », ou la couleur par défaut de sa place d'arrivée (cyan, orange, rose, violet).
+// Couleurs en double : ceux arrivés en dernier reçoivent une autre couleur libre. Calculé par l'hôte.
 const pseudoNormalise = (nom) => String(nom || '').trim().toLowerCase();
 const estAppu = (nom) => pseudoNormalise(nom) === PSEUDO_VERT;
 const estArcEnCiel = (nom) => pseudoNormalise(nom) === PSEUDO_ARC;
@@ -2920,43 +2965,32 @@ const couleurSpeciale = (nom) => estAppu(nom) ? VERT_APPU : estArcEnCiel(nom) ? 
 const couleurPerso = (id) => COULEURS_PERSO.find((c) => c.id === id) || null;
 const nomCouleur = (c) => c === VERT_APPU ? 'vert' : c === ARC_EN_CIEL ? 'arc-en-ciel' : ((COULEURS_PERSO.find((p) => p.c === c) || {}).nom || '');
 const arcEnCiel = (t, decalage = 0) => 'hsl(' + Math.round(modulo(t * 0.15 + decalage, 360)) + ', 100%, 62%)';
+const couleurValide = (c) => c === VERT_APPU || c === ARC_EN_CIEL || COULEURS.includes(c) || COULEURS_PERSO.some((p) => p.c === c);
 
-function calculerCouleurs(noms, choix) {
-  const res = [0, 1].map((s) => couleurSpeciale(noms[s]) || (couleurPerso(choix[s]) || {}).c || COULEURS[s]);
-  let change = false;
-  if (res[1] === res[0]) {
-    const perso = (couleurPerso(choix[1]) || {}).c;
-    res[1] = couleurSpeciale(noms[1]) && perso && perso !== res[0] ? perso
-      : [COULEURS[1], COULEURS[0], ...COULEURS_PERSO.map((c) => c.c)].find((c) => c !== res[0]);
-    change = !!(choix[1] || couleurSpeciale(noms[1]));
-  }
-  return { couleurs: res, change };
+function attribuerCouleurs() {
+  const prises = new Set(), reserve = [...COULEURS, ...COULEURS_PERSO.map((c) => c.c)];
+  joueursPresents().forEach((j, rang) => {
+    const speciale = couleurSpeciale(j.nom), perso = (couleurPerso(j.co) || {}).c;
+    const parDefaut = COULEURS[rang % COULEURS.length];
+    let c = speciale && !prises.has(speciale) ? speciale : (perso || parDefaut);   // skin exclusif : le premier arrivé le garde
+    if (prises.has(c)) c = reserve.find((x) => !prises.has(x));
+    j.couleur = c;
+    j.change = !!(speciale || perso) && c !== (speciale || perso);   // il avait choisi, il a autre chose
+    prises.add(c);
+  });
+  majCouleursDepuisJoueurs();
 }
-
-// Met à jour jeu.couleurs ; en salon, prévient si la couleur de celui qui a rejoint a changé
-function majCouleurs(salon = false) {
-  if (jeu.mode === 'solo') {
-    jeu.couleurs = [couleurSpeciale(jeu.nomMoi) || (couleurPerso(jeu.couleurMoi) || {}).c || COULEURS[0], COULEURS[1]];
-    return;
-  }
-  const hote = Reseau.estHote;
-  const noms = hote ? [jeu.nomMoi, jeu.nomAdv] : [jeu.nomAdv, jeu.nomMoi];
-  const choix = hote ? [jeu.couleurMoi, jeu.couleurAdv] : [jeu.couleurAdv, jeu.couleurMoi];
-  const r = calculerCouleurs(noms, choix);
-  jeu.couleurs = r.couleurs;
-  if (!salon) return;
-  const zone = $('salon-couleur');
-  if (r.change) {
-    zone.textContent = hote
-      ? jeu.nomAdv + ' avait la même couleur que toi : il ou elle roulera en ' + nomCouleur(r.couleurs[1]) + ' pour cette course.'
-      : jeu.nomAdv + ' a déjà cette couleur : tu rouleras en ' + nomCouleur(r.couleurs[1]) + ' pour cette course.';
-    montrer('salon-couleur');
-  } else cacher('salon-couleur');
+function majCouleursDepuisJoueurs() {
+  for (let s = 0; s < NB_JOUEURS_MAX; s++) jeu.couleurs[s] = jeu.joueurs[s] ? jeu.joueurs[s].couleur : COULEURS[s];
+}
+function majCouleurs() {
+  if (jeu.mode === 'solo') jeu.couleurs[0] = couleurSpeciale(jeu.nomMoi) || (couleurPerso(jeu.couleurMoi) || {}).c || COULEURS[0];
+  else majCouleursDepuisJoueurs();
 }
 
 const estArcSlot = (slot) => jeu.couleurs[slot] === ARC_EN_CIEL;
 function couleurSlot(slot, now = performance.now()) {
-  const c = jeu.couleurs[slot] || COULEURS[slot];
+  const c = jeu.couleurs[slot] || COULEURS[slot] || COULEURS[0];
   return c === ARC_EN_CIEL ? arcEnCiel(now) : c;
 }
 // Pastille ronde (HUD, mini-carte) : couleur du joueur, ou roue arc-en-ciel qui tourne
@@ -2968,25 +3002,122 @@ function remplirPastille(g, slot, x, y, r, now) {
   } else g.fillStyle = couleurSlot(slot, now);
   g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
 }
+const FOND_ARC_CSS = 'conic-gradient(#ff3b3b, #ffd400, #39ff14, #00f0ff, #3d7dff, #c25bff, #ff3b3b)';
 
-function preparerDuo() {
-  if (jeu.mode === 'duo') return;
-  jeu.mode = 'duo';
-  jeu.slotMoi = Reseau.estHote ? 0 : 1;
-  majCouleurs();
-  jeu.moi = nouvelleMoto(jeu.slotMoi, jeu.vehMoi);
-  jeu.adv = nouvelleMoto(1 - jeu.slotMoi, jeu.vehAdv);
-  jeu.phase = 'attente';
+// --- Salon d'attente ---
+function listeSalon() {
+  return joueursPresents().map((j) => ({ slot: j.slot, nom: j.nom, v: j.veh, co: j.co, pret: j.pret ? 1 : 0,
+    ordre: j.ordre, couleur: j.couleur, change: j.change ? 1 : 0 }));
+}
+
+// Hôte : l'état du salon (joueurs, couleurs, circuit, tours) est envoyé à tous à chaque changement
+function diffuserSalon() {
+  if (!Reseau.estHote) return;
+  attribuerCouleurs();
+  diffuser('salon', { joueurs: listeSalon(), c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle });
+  if (jeu.mode === 'salon') majSalonUI();
+}
+
+// Invité : applique l'état du salon reçu (sans toucher aux motos d'une course en cours)
+function appliquerSalon(m) {
+  appliquerReglagesHote(m);
+  if (jeu.mode === 'salon' && CIRCUITS_PRETS[m.c] && (m.c !== jeu.circuitId || Circuit.id !== m.c)) utiliserCircuit(m.c);
+  const vus = new Set();
+  for (const d of m.joueurs || []) {
+    if (!(d.slot >= 0 && d.slot < NB_JOUEURS_MAX)) continue;
+    vus.add(d.slot);
+    const j = jeu.joueurs[d.slot] || (jeu.joueurs[d.slot] = nouveauJoueur(d.slot, d.nom, d.v, d.co, d.ordre));
+    Object.assign(j, { nom: nettoyerNom(d.nom), veh: VEHICULES[d.v] ? d.v : VEHICULE_DEFAUT, co: couleurPerso(d.co) ? d.co : '',
+      pret: !!d.pret, ordre: +d.ordre || 0, couleur: couleurValide(d.couleur) ? d.couleur : COULEURS[d.slot], change: !!d.change });
+  }
+  for (let s = 0; s < NB_JOUEURS_MAX; s++) {
+    if (vus.has(s) || !jeu.joueurs[s]) continue;
+    const j = jeu.joueurs[s];
+    jeu.joueurs[s] = null;
+    joueurParti(j);
+  }
+  majCouleursDepuisJoueurs();
+  if (jeu.mode === 'salon') majSalonUI();
+}
+
+// Mes choix (véhicule, couleur, prêt) : l'hôte les applique, un invité les envoie à l'hôte
+function envoyerMesChoix() {
+  const j = jeu.joueurs[jeu.slotMoi];
+  if (Reseau.estHote) {
+    if (j) { j.veh = jeu.vehMoi; j.co = jeu.couleurMoi; j.nom = jeu.nomMoi; }
+    diffuserSalon();
+  } else if (Reseau.liens.size && jeu.slotMoi > 0) {
+    if (j) { j.veh = jeu.vehMoi; j.pret = jeu.pretMoi; }
+    envoyerA(0, 'joueur', { v: jeu.vehMoi, co: jeu.couleurMoi, pret: jeu.pretMoi ? 1 : 0 });
+    if (jeu.mode === 'salon') majSalonUI();
+  }
+}
+
+// Hôte : un joueur s'en va (bouton, fermeture de l'onglet, connexion perdue)
+function retirerJoueur(slot) {
+  const j = jeu.joueurs[slot];
+  if (!j) return;
+  jeu.joueurs[slot] = null;
+  diffuser('parti', { slot, nom: j.nom });
+  joueurParti(j);
+  diffuserSalon();
+}
+// Chez tout le monde : sa moto disparaît, la course continue pour les autres
+function joueurParti(j) {
+  const enCourse = jeu.mode === 'multi' && jeu.grille.includes(j.slot);
+  afficherAvis(j.nom + (enCourse ? ' a quitté la course' : ' a quitté le salon'));
+  if (enCourse) {
+    jeu.projectiles = jeu.projectiles.filter((p) => p.proprio !== j.slot);
+    majListeMotos();
+    verifierFinCourse();
+  }
+  if (jeu.mode === 'salon') majSalonUI();
+}
+
+const peutLancer = () => Reseau.estHote && jeu.mode === 'salon' && joueursPresents().length >= 2
+  && joueursPresents().every((j) => j.slot === 0 || j.pret);
+
+// Hôte : « Lancer la course »
+function lancerCourseHote() {
+  if (!peutLancer()) return;
+  const grille = joueursPresents().map((j) => j.slot);    // ordre d'arrivée : le créateur en première place
+  const r = jeu.idCourse + 1;
+  const at = performance.now() + COMPTE_A_REBOURS_MS;      // instant absolu du départ (horloge commune)
+  jeu.courseEnCours = true;
+  for (const j of jeu.joueurs) if (j && j.slot !== 0) j.pret = false;
+  attribuerCouleurs();
+  diffuser('depart', { at, r, c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle, grille, joueurs: listeSalon() });
+  demarrerCourseMulti(at, r, grille);
+}
+
+function demarrerCourseMulti(departA, r, grille) {
+  jeu.mode = 'multi';
+  jeu.grille = (grille || []).filter((s) => jeu.joueurs[s]);
+  jeu.grille.forEach((s, place) => {
+    const j = jeu.joueurs[s];
+    j.moto = nouvelleMoto(s, s === jeu.slotMoi ? jeu.vehMoi : j.veh, place);
+    Object.assign(j, { etat: null, dernierSeq: -1, etatAFaireSuivre: null, temps: null, mt: null });
+  });
+  const moi = jeu.joueurs[jeu.slotMoi];
+  jeu.moi = moi && moi.moto;
+  if (!jeu.moi) { retourMenu(); return; }
+  jeu.pretMoi = false;
+  jeu.nbTouchesInfligees = 0; jeu.nbTouchesRecues = 0;
+  majListeMotos();
+  majCouleursDepuisJoueurs();
   cacherEcrans();
   montrer('btn-quitter');
+  lancerCourseLocale(departA, r);
 }
 
 function lancerSolo() {
   utiliserCircuit(circuitChoisi);
   jeu.mode = 'solo';
   jeu.slotMoi = 0;
-  jeu.adv = null; jeu.etatAdv = null;
-  jeu.moi = nouvelleMoto(0, jeu.vehMoi);
+  jeu.joueurs = [null, null, null, null];
+  jeu.grille = [0];
+  jeu.moi = nouvelleMoto(0, jeu.vehMoi, 0);
+  majListeMotos();
   majCouleurs();
   cacherEcrans();
   montrer('btn-quitter');
@@ -2995,33 +3126,28 @@ function lancerSolo() {
 
 // Démarre (ou redémarre) une course dont le départ est à l'instant local departA.
 function lancerCourseLocale(departA, idCourse) {
-  if (jeu.mode !== 'duo' && jeu.mode !== 'solo') return;
+  if (jeu.mode !== 'multi' && jeu.mode !== 'solo') return;
   jeu.idCourse = idCourse;
   jeu.departA = departA;
   jeu.phase = 'compte';
-  jeu.monTemps = null; jeu.tempsAdv = null; jeu.meilleurTourAdv = null;
-  jeu.rejouerMoi = false; jeu.rejouerAdv = false;
-  // Véhicules de la course (en solo : mon choix ; en duo : ceux annoncés dans le message de départ)
-  if (jeu.mode === 'solo') jeu.vehicules = [jeu.vehMoi, jeu.vehMoi];
-  appliquerVehicule(jeu.moi, jeu.vehicules[jeu.moi.slot]);
-  if (jeu.adv) appliquerVehicule(jeu.adv, jeu.vehicules[jeu.adv.slot]);
-  jeu.etatAdv = null;
+  jeu.monTemps = null; jeu.termine = false; jeu.finDelai = null; jeu.classementFinal = null;
+  for (const m of jeu.motos) appliquerVehicule(m, m === jeu.moi ? jeu.vehMoi : jeu.joueurs[m.slot].veh);
   jeu.boites = Circuit.boites.map((b) => ({ x: b.x, y: b.y, prise: null }));
-  jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.coeursFx = [];
+  jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.coeursFx = []; jeu.avis = [];
   jeu.demandeTir = false;
   initialiserPieges();
   if (Circuit.decor && Circuit.decor.poussiere) Circuit.decor.poussiere = [];
-  placerSurGrille(jeu.moi);
-  if (jeu.adv) placerSurGrille(jeu.adv);
+  for (const m of jeu.motos) placerSurGrille(m);
   cacher('ecran-resultats');
+  montrer('btn-quitter');
   if (document.activeElement) document.activeElement.blur();
 }
 
 function pasSimulation(dt, now) {
-  if (jeu.mode !== 'solo' && jeu.mode !== 'duo') return;
+  if (jeu.mode !== 'solo' && jeu.mode !== 'multi') return;
   if (jeu.phase === 'compte' && now >= jeu.departA) jeu.phase = 'course';
-  const enCourse = jeu.phase === 'course' && !jeu.moi.arrivee;
-  const tc = now - jeu.departA;   // temps de course (synchronisé entre les deux machines)
+  const enCourse = jeu.phase === 'course' && !jeu.moi.arrivee && !jeu.termine;
+  const tc = now - jeu.departA;   // temps de course (horloge commune)
   avancerMoto(jeu.moi, enCourse ? touches : AUCUNE_COMMANDE, dt, now);
 
   if (jeu.demandeTir) { jeu.demandeTir = false; if (enCourse) tirer(now, tc); }
@@ -3029,9 +3155,10 @@ function pasSimulation(dt, now) {
   if (Circuit.rochers.length || Circuit.crabes.length) majPieges(now, tc, enCourse);
   if (Circuit.style === 'lune') majPoussiere(dt);
 
-  if (jeu.mode === 'duo') {
-    majAdversaire(dt, now);
-    if (jeu.phase === 'course' && jeu.etatAdv) chocMotos(jeu.moi, jeu.adv);
+  if (jeu.mode === 'multi') {
+    for (const mo of jeu.autres) majAutreMoto(jeu.joueurs[mo.slot], mo, dt, now);
+    // Chocs : chacun applique la poussée à SA moto, face à chacune des autres
+    if (jeu.phase === 'course') for (const mo of jeu.autres) if (jeu.joueurs[mo.slot].etat) chocMotos(jeu.moi, mo);
   }
   majProjectiles(dt, now, tc);
   majParticules(dt);
@@ -3052,9 +3179,13 @@ function pasSimulation(dt, now) {
   if (enCourse && m.toursFaits >= jeu.nbTours) {
     m.arrivee = true;
     jeu.monTemps = tc;
-    if (jeu.mode === 'duo') envoyerFiable({ t: 'arrivee', temps: jeu.monTemps, mt: Math.round(m.meilleurTour), r: jeu.idCourse });
-    verifierFinCourse();
+    if (jeu.mode === 'multi') {
+      const j = jeu.joueurs[jeu.slotMoi];
+      j.temps = tc; j.mt = m.meilleurTour;
+      diffuser('arrivee', { r: jeu.idCourse, temps: tc, mt: Math.round(m.meilleurTour) });
+    }
   }
+  verifierFinCourse(now);
 }
 
 // Petit message quand on passe la ligne : « Tour 3/5 » ou « Dernier tour ! »
@@ -3063,15 +3194,15 @@ function annoncerTour(m, now) {
   m.annonce = { texte: prochain === jeu.nbTours ? 'Dernier tour !' : 'Tour ' + prochain + '/' + jeu.nbTours, t: now };
 }
 
-// Affichage de l'adversaire : extrapolation (dead reckoning) puis lissage.
-function majAdversaire(dt, now) {
-  const adv = jeu.adv, e = jeu.etatAdv;
+// Affichage d'une moto adverse : extrapolation (dead reckoning) puis lissage.
+function majAutreMoto(j, adv, dt, now) {
+  const e = j && j.etat;
   if (!e) { ajouterTraine(adv, dt, now); return; }
-  // Âge de l'état reçu ≈ demi-latence + temps écoulé depuis la réception
-  const age = borne((now - (e.ts - Reseau.decalage)) / 1000, 0, EXTRAPOLATION_MAX_S);
+  // Âge réel de l'état reçu, mesuré sur l'horloge commune (relais par l'hôte compris)
+  const age = borne((horlogeCommune(now) - e.ts) / 1000, 0, EXTRAPOLATION_MAX_S);
   const pa = e.a + e.w * age;
   let px, py;
-  if (Math.abs(e.w) > 1e-3) {   // trajectoire en arc de cercle si l'adversaire tournait
+  if (Math.abs(e.w) > 1e-3) {   // trajectoire en arc de cercle s'il tournait
     px = e.x + (e.v / e.w) * (Math.sin(pa) - Math.sin(e.a));
     py = e.y - (e.v / e.w) * (Math.cos(pa) - Math.cos(e.a));
   } else {
@@ -3102,14 +3233,171 @@ function majAdversaire(dt, now) {
   ajouterTraine(adv, dt, now);
 }
 
-function verifierFinCourse() {
-  if (jeu.monTemps === null) return;
-  if (jeu.mode === 'solo' || jeu.tempsAdv !== null) afficherResultats();
+// --- États des motos (environ 20 par seconde et par joueur) ---
+function etatMoi(now) {
+  const m = jeu.moi, r1 = (v) => Math.round(v * 10) / 10, r3 = (v) => Math.round(v * 1000) / 1000;
+  return { t: 'e', de: jeu.slotMoi, q: ++Reseau.seq, ts: Math.round(horlogeCommune(now)), r: jeu.idCourse,
+    x: r1(m.x), y: r1(m.y), a: r3(m.a), v: r1(m.v), w: r3(m.w), kx: r1(m.kx), ky: r1(m.ky),
+    j: r3(m.jauge), fb: r3(m.fb), b: m.boostActif ? 1 : 0, p: r1(m.progres), f: m.arrivee ? 1 : 0,
+    mu: m.munitions, ra: m.ralenti ? 1 : 0, im: m.immun ? 1 : 0,
+    tf: m.toursFaits, dt: Math.round(m.debutTour), mt: m.meilleurTour === null ? -1 : Math.round(m.meilleurTour) };
 }
 
-function verifierRejouer() {
-  if (jeu.rejouerMoi && jeu.rejouerAdv && Reseau.estHote) lancerCourseHote();
+function envoyerEtat(now) {
+  if (jeu.mode !== 'multi' || !jeu.moi || now - Reseau.dernierEnvoiEtat < 1000 / ENVOIS_PAR_SECONDE) return;
+  Reseau.dernierEnvoiEtat = now;
+  const e = etatMoi(now);
+  if (!Reseau.estHote) { const l = Reseau.liens.get(0); if (l) envoyerSurLien(l, e); return; }
+  // Hôte : un seul message par invité, avec mon état et les derniers états reçus des autres
+  const nouveaux = [];
+  for (const j of jeu.joueurs) if (j && j.etatAFaireSuivre) { nouveaux.push(j.etatAFaireSuivre); j.etatAFaireSuivre = null; }
+  for (const [s, lien] of Reseau.liens) envoyerSurLien(lien, { t: 'etats', l: [e, ...nouveaux.filter((x) => x.de !== s)] });
 }
+
+function recevoirEtat(e) {
+  if (!e || e.r !== jeu.idCourse || e.de === jeu.slotMoi || jeu.mode !== 'multi') return null;
+  const j = jeu.joueurs[e.de];
+  if (!j || e.q <= j.dernierSeq) return null;   // paquet plus ancien que le dernier reçu : ignoré
+  j.dernierSeq = e.q;
+  j.etat = e;
+  return j;
+}
+
+// --- Fin de course ---
+// Classement en direct : arrivés (au temps), puis les autres selon leur progression (tours + distance)
+function classement() {
+  return jeu.grille.map((s) => jeu.joueurs[s]).filter((j) => j && j.moto).sort((a, b) => {
+    if (a.temps !== null || b.temps !== null) return (a.temps ?? Infinity) - (b.temps ?? Infinity);
+    return b.moto.progres - a.moto.progres;
+  });
+}
+const ordinal = (n) => n === 1 ? '1er' : n + 'e';
+
+// Quand le premier arrive, les autres ont encore DELAI_FIN_COURSE_MS pour finir (horloge commune)
+function verifierFinCourse(now = performance.now()) {
+  if (jeu.classementFinal) return;
+  if (jeu.mode === 'solo') { if (jeu.monTemps !== null) afficherResultats(); return; }
+  if (jeu.mode !== 'multi' || jeu.phase !== 'course') return;
+  const js = jeu.grille.map((s) => jeu.joueurs[s]).filter((j) => j && j.moto);
+  const temps = js.filter((j) => j.temps !== null).map((j) => j.temps);
+  if (!temps.length) { jeu.finDelai = null; return; }
+  jeu.finDelai = Math.min(...temps) + DELAI_FIN_COURSE_MS;
+  if (temps.length === js.length || now - jeu.departA >= jeu.finDelai) {
+    jeu.termine = true;
+    afficherResultats();
+  }
+}
+
+// --- Gestionnaires des messages ---
+surMessage('hello', (m, now, lien) => {          // hôte : un joueur demande à entrer dans le salon
+  if (!Reseau.estHote || lien.slot >= 0) return;
+  const refuser = (raison) => {
+    envoyerFiableSurLien(lien, { t: 'refus', raison });
+    setTimeout(() => lienFerme(lien, 'refus'), 1500);
+  };
+  if (jeu.courseEnCours) { refuser('course'); return; }
+  const slot = [1, 2, 3].find((s) => !jeu.joueurs[s]);
+  if (slot === undefined) { refuser('pleine'); return; }
+  Reseau.enAdmission.delete(lien);
+  lien.slot = slot;
+  Reseau.liens.set(slot, lien);
+  jeu.joueurs[slot] = nouveauJoueur(slot, m.nom, m.v, m.co, ++jeu.compteurArrivees);
+  envoyerFiableSurLien(lien, { t: 'bienvenue', de: 0, pour: slot, slot });
+  afficherAvis(jeu.joueurs[slot].nom + ' a rejoint le salon');
+  diffuserSalon();
+});
+surMessage('bienvenue', (m) => {
+  if (Reseau.estHote) return;
+  jeu.slotMoi = m.slot;
+  majSalon('Tu es dans le salon. Coche « Prêt » quand tu es prêt(e) !');
+  majSalonUI();
+});
+surMessage('refus', (m) => {                       // invité : partie complète ou course en cours
+  if (Reseau.estHote) return;
+  quitterReseau();
+  afficherMenu(m.raison === 'course'
+    ? 'Course en cours, attends la fin : clique à nouveau sur « Rejoindre » dans un moment pour entrer au salon de la course suivante.'
+    : 'Cette partie est déjà complète (4 joueurs).');
+});
+surMessage('salon', (m) => { if (!Reseau.estHote) appliquerSalon(m); });
+surMessage('joueur', (m) => {                      // hôte : un invité change de véhicule, de couleur, ou se dit prêt
+  if (!Reseau.estHote) return;
+  const j = jeu.joueurs[m.de];
+  if (!j) return;
+  if (VEHICULES[m.v]) j.veh = m.v;
+  if (m.co !== undefined) j.co = couleurPerso(m.co) ? m.co : '';
+  if (m.pret !== undefined) j.pret = !!m.pret;
+  diffuserSalon();
+});
+surMessage('pings', (m) => {
+  for (const [s, r] of m.l || []) if (jeu.joueurs[s]) jeu.joueurs[s].rtt = r >= 0 ? r : null;
+  if (jeu.mode === 'salon') majSalonUI();
+});
+surMessage('parti', (m) => {
+  if (Reseau.estHote) return;
+  const j = jeu.joueurs[m.slot];
+  if (!j) return;
+  jeu.joueurs[m.slot] = null;
+  joueurParti(j);
+});
+surMessage('bye', (m, now, lien) => lienFerme(lien, 'bye'));
+surMessage('depart', (m) => {
+  if (Reseau.estHote) return;
+  appliquerSalon(m);
+  utiliserCircuit(CIRCUITS_PRETS[m.c] ? m.c : jeu.circuitId);   // prépare aussi le décor du circuit
+  demarrerCourseMulti(m.at - Reseau.decalage, m.r, m.grille);
+});
+surMessage('e', (m) => { if (Reseau.estHote) { const j = recevoirEtat(m); if (j) j.etatAFaireSuivre = m; } });
+surMessage('etats', (m) => { for (const e of m.l || []) recevoirEtat(e); });
+surMessage('arrivee', (m) => {
+  if (m.r !== jeu.idCourse) return;
+  const j = jeu.joueurs[m.de];
+  if (!j) return;
+  j.temps = m.temps;
+  j.mt = m.mt >= 0 ? m.mt : null;
+  // Arrivé à temps mais message reçu juste après la clôture : on corrige le classement final
+  if (jeu.classementFinal && jeu.finDelai !== null && m.temps <= jeu.finDelai) {
+    const l = jeu.classementFinal.find((x) => x.slot === m.de);
+    if (l && l.temps === null) { l.temps = m.temps; l.mt = j.mt; trierClassementFinal(); majResultats(); }
+  }
+  verifierFinCourse();
+});
+surMessage('boite', (m) => {                       // quelqu'un a pris une boîte
+  if (m.r !== jeu.idCourse || !jeu.boites[m.i]) return;
+  const b = jeu.boites[m.i];
+  // max : tout le monde finit avec la même heure de prise, donc la même réapparition
+  b.prise = b.prise === null ? m.tc : Math.max(b.prise, m.tc);
+  etincelles(b.x, b.y, COULEUR_BOITE, 10, 160);
+});
+surMessage('rocher', (m, now) => {                 // quelqu'un a brisé un rocher
+  if (m.r !== jeu.idCourse || !jeu.rochers[m.i]) return;
+  const r = jeu.rochers[m.i];
+  if (r.casse !== null && Math.abs(m.tc - r.casse) < PIEGES.REAPPARITION_ROCHER_MS) {
+    // Cassé presque en même temps par plusieurs joueurs : on garde la date la plus tardive (même réapparition partout)
+    r.casse = Math.max(r.casse, m.tc);
+    r.solide = false;
+  } else if (r.casse === null || m.tc > r.casse) casserRocher(m.i, m.tc, now, false);
+});
+surMessage('tir', (m, now) => {                    // quelqu'un a tiré
+  if (m.r !== jeu.idCourse || jeu.mode !== 'multi' || !jeu.joueurs[m.de]) return;
+  const p = { id: m.id, proprio: m.de, x: m.x, y: m.y, a: m.a, v: m.v, ne: m.tc, mort: false };
+  // On avance le projectile du temps écoulé depuis le tir (latence) pour qu'il soit au bon
+  // endroit, en vérifiant l'impact à chaque petit pas (sinon, à bout portant, il « sauterait » la moto)
+  let retard = Math.min((now - jeu.departA - m.tc) / 1000, DUREE_VIE_PROJECTILE_MS / 1000);
+  verifierImpact(p, now);
+  while (retard > 0 && !p.mort) {
+    const pas = Math.min(PAS_SIMULATION, retard);
+    avancerProjectile(p, pas); retard -= pas;
+    verifierImpact(p, now);
+  }
+  if (!p.mort) jeu.projectiles.push(p);
+});
+surMessage('touche', (m) => {                      // un joueur a été touché (c'est lui qui l'a détecté)
+  if (m.r !== jeu.idCourse || jeu.mode !== 'multi') return;
+  jeu.projectiles = jeu.projectiles.filter((p) => p.id !== m.id);
+  if (Math.floor(m.id / 1e6) === jeu.slotMoi) jeu.nbTouchesInfligees++;
+  explosion(m.x, m.y, couleurSlot(m.de));
+});
 
 let dernierT = performance.now(), accumulateur = 0;
 function boucle(t) {
@@ -3121,7 +3409,7 @@ function boucle(t) {
   const now = performance.now();
   if (jeu.boucleSuspendue) accumulateur = 0;
   while (accumulateur >= PAS_SIMULATION) { pasSimulation(PAS_SIMULATION, now); accumulateur -= PAS_SIMULATION; }
-  if (jeu.mode === 'duo') envoyerEtat(now);
+  if (jeu.mode === 'multi') envoyerEtat(now);
   rendu(now);
 }
 
@@ -3168,6 +3456,19 @@ function construireMiniCarte() {
   miniCarte = { canvas: cv, W, H, vers };
 }
 
+// Disposition des vues : 1 joueur plein écran ; 2 joueurs, deux moitiés ; 3 ou 4 joueurs, ma vue
+// en grand (70 % de la largeur) et celles des autres empilées dans une colonne à droite.
+function calculerVues(W, H) {
+  const moi = jeu.moi, autres = jeu.autres;
+  if (!autres.length) return [{ x: 0, y: 0, w: W, h: H, moto: moi, estMoi: true }];
+  if (autres.length === 1) return [{ x: 0, y: 0, w: W / 2, h: H, moto: moi, estMoi: true },
+    { x: W / 2, y: 0, w: W / 2, h: H, moto: autres[0], estMoi: false }];
+  const wG = Math.round(W * 0.7), n = autres.length;
+  return [{ x: 0, y: 0, w: wG, h: H, moto: moi, estMoi: true },
+    ...autres.map((m, i) => ({ x: wG, y: Math.round(i * H / n), w: W - wG,
+      h: Math.round((i + 1) * H / n) - Math.round(i * H / n), moto: m, estMoi: false, petite: true }))];
+}
+
 function rendu(now) {
   const W = canvas.width, H = canvas.height;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3175,37 +3476,40 @@ function rendu(now) {
   ctx.fillRect(0, 0, W, H);
   if (jeu.mode === 'menu' || jeu.mode === 'salon' || !jeu.moi) return;
 
-  const duo = !!jeu.adv;
-  const vues = duo
-    ? [{ x: 0, w: W / 2, moto: jeu.moi, estMoi: true }, { x: W / 2, w: W / 2, moto: jeu.adv, estMoi: false }]
-    : [{ x: 0, w: W, moto: jeu.moi, estMoi: true }];
-  for (const v of vues) { dessinerVue(v, H, now); dessinerHUD(v, H, now); }
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (duo) {   // séparation lumineuse
-    ctx.fillStyle = 'rgba(180, 155, 255, 0.5)';
-    ctx.fillRect(W / 2 - dpr, 0, 2 * dpr, H);
+  const vues = calculerVues(W, H);
+  for (const v of vues) {
+    dessinerVue(v, now);
+    if (v.petite) dessinerHUDReduit(v, now); else dessinerHUD(v, H, now);
   }
-  dessinerCompteARebours(now, W, H);
-  if (duo) dessinerPing(W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = 'rgba(180, 155, 255, 0.5)';            // séparations lumineuses
+  for (const v of vues) {
+    if (v.x > 0 && v.y === 0) ctx.fillRect(v.x - dpr, 0, 2 * dpr, H);
+    if (v.y > 0) ctx.fillRect(v.x, v.y - dpr, v.w, 2 * dpr);
+  }
+  const largeur = vues.length === 2 ? W : vues[0].w;     // en 2 joueurs : centré sur l'écran, sinon sur ma vue
+  dessinerCompteARebours(now, largeur, H);
+  dessinerAvis(now, vues[0].w);
+  if (jeu.mode === 'multi') dessinerPing(largeur, H);
 }
 
-function dessinerVue(v, H, now) {
+function dessinerVue(v, now) {
   const m = v.moto;
   // Caméra : suit la moto avec un peu d'avance, dézoome légèrement avec la vitesse
   const avance = 0.3 * m.v;
   const cx = m.x + Math.cos(m.a) * avance, cy = m.y + Math.sin(m.a) * avance;
   if (!m.cam) m.cam = { x: cx, y: cy };
   m.cam.x += (cx - m.cam.x) * 0.12; m.cam.y += (cy - m.cam.y) * 0.12;
-  const zoom = (H / 1000) * (1 - 0.18 * Math.min(1, m.v / VITESSE_MAX));
+  const base = v.petite ? Math.max(v.h, v.w * 0.75) : v.h;   // petites vues : un peu plus de recul
+  const zoom = (base / 1000) * (1 - 0.18 * Math.min(1, m.v / VITESSE_MAX));
 
   ctx.save();
-  ctx.beginPath(); ctx.rect(v.x, 0, v.w, H); ctx.clip();
-  ctx.translate(v.x + v.w / 2, H / 2);
+  ctx.beginPath(); ctx.rect(v.x, v.y, v.w, v.h); ctx.clip();
+  ctx.translate(v.x + v.w / 2, v.y + v.h / 2);
   ctx.scale(zoom, zoom);
   ctx.translate(-m.cam.x, -m.cam.y);
 
-  const demiL = v.w / 2 / zoom, demiH = H / 2 / zoom;
+  const demiL = v.w / 2 / zoom, demiH = v.h / 2 / zoom;
   if (Circuit.decor) {
     // Circuit « tigre » : on recopie seulement la partie visible du fond déjà dessiné
     const f = Circuit.fond || construireFond(Circuit);
@@ -3246,15 +3550,16 @@ function dessinerVue(v, H, now) {
   dessinerBoites(now);
   dessinerPieges(now);
 
-  // Traînées (décoratives), projectiles, éclats, puis ma moto, puis l'adversaire TOUJOURS au premier plan
-  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+  // Traînées (décoratives), projectiles, éclats, puis ma moto, puis les adversaires TOUJOURS au premier plan
+  // (avec leur pseudo, sauf la moto suivie par cette vue). Petites vues : sans éclats ni « BOUM ! ».
+  const motos = jeu.motos;
   for (const mo of motos) dessinerTraine(mo, now);
   dessinerProjectiles();
-  dessinerEffets(now);
+  if (!v.petite) dessinerEffets(now);
   if (jeu.coeursFx.length) dessinerExplosionsCoeurs(now);
-  dessinerMoto(jeu.moi, couleurSlot(jeu.moi.slot, now), null, now);
-  if (jeu.adv) dessinerMoto(jeu.adv, couleurSlot(jeu.adv.slot, now), v.estMoi ? jeu.nomAdv : null, now);
-  dessinerBoum(now);
+  dessinerMoto(jeu.moi, couleurSlot(jeu.moi.slot, now), jeu.moi === m ? null : nomSlot(jeu.moi.slot), now);
+  for (const mo of jeu.autres) dessinerMoto(mo, couleurSlot(mo.slot, now), mo === m ? null : nomSlot(mo.slot), now);
+  if (!v.petite) dessinerBoum(now);
   ctx.restore();
 }
 
@@ -3264,12 +3569,13 @@ function dessinerHabitants(now, vue) {
   if (Circuit.style === 'coeurs') { dessinerCoeursAnimes(now, vue); return; }
   if (Circuit.style === 'lune') { dessinerLuneAnimee(now, vue); return; }
   const tc = now - jeu.departA, d = Circuit.decor;
-  const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+  const motos = jeu.motos;
   for (const t of d.tigres) {
     let cible = null, dmin = 900;
     for (const m of motos) { const dd = Math.hypot(m.x - t.x, m.y - t.y); if (dd < dmin) { dmin = dd; cible = m; } }
     const tete = cible ? borne(angleDiff(Math.atan2(cible.y - t.y, cible.x - t.x), t.a + 0), -1.1, 1.1) : 0;
     t.teteAff += (tete - t.teteAff) * 0.06;
+    if (!dansVue(vue, t.x, t.y, 220)) continue;     // hors de cette vue : rien à dessiner
     let couche = 0;
     if (t.dormeur) {      // se couche 5 s, se relève en 1 s, reste debout 5 s, se recouche en 1 s
       const cyc = ((tc / 1000 + t.phase) % 12 + 12) % 12;
@@ -3277,7 +3583,8 @@ function dessinerHabitants(now, vue) {
     }
     dessinerTigre(ctx, t, t.teteAff, couche, Math.sin(tc / 380 + t.phase) * (1 - 0.6 * couche));
   }
-  dessinerGanesh(ctx, positionGanesh(Circuit, tempsGanesh(now)), now, jeu.phase === 'compte' ? 1 : 0);
+  const pg = positionGanesh(Circuit, tempsGanesh(now));
+  if (dansVue(vue, pg.x, pg.y, 260)) dessinerGanesh(ctx, pg, now, jeu.phase === 'compte' ? 1 : 0);
 }
 
 // Horloge de Ganesh : négative tant que la course n'a pas commencé (il attend sur la ligne)
@@ -3293,12 +3600,16 @@ function dessinerLigneDepart() {
       ctx.fillRect(-c + r * c, -Lp / 2 + i * c, c, Math.min(c, Lp / 2 - (-Lp / 2 + i * c)));
     }
   }
-  // Repères de la grille de départ
-  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
-  for (const lat of [ECART_GRILLE, -ECART_GRILLE]) {
-    ctx.strokeRect(-DISTANCE_GRILLE - 18, -lat - 14, 36, 28);
-  }
   ctx.restore();
+  // Repères de la grille de départ (une case par place, au moins deux)
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 2;
+  for (let place = 0; place < Math.max(2, jeu.motos.length); place++) {
+    const g = placeGrille(place), q = pointA(Circuit.L - g.recul);
+    ctx.save();
+    ctx.translate(q.x + Math.sin(q.a) * g.lat, q.y - Math.cos(q.a) * g.lat); ctx.rotate(q.a);
+    ctx.strokeRect(-18, -14, 36, 28);
+    ctx.restore();
+  }
 }
 
 function dessinerBoites(now) {
@@ -3492,7 +3803,7 @@ function dessinerHUD(v, H, now) {
   ctx.textAlign = 'left';
   remplirPastille(ctx, m.slot, x0 + 24 * u, 28 * u, 6 * u, now);
   ctx.fillStyle = coul;
-  const nom = v.estMoi ? jeu.nomMoi + ' (toi)' : jeu.nomAdv;
+  const nom = v.estMoi ? jeu.nomMoi + ' (toi)' : nomSlot(m.slot);
   ctx.fillText(nom, x0 + 38 * u, 33 * u);
 
   // Mini-carte réduite si la moitié d'écran est étroite
@@ -3549,7 +3860,7 @@ function dessinerHUD(v, H, now) {
       ctx.beginPath(); ctx.arc(px, py, 2.6 * u, 0, Math.PI * 2); ctx.fill();
       ctx.shadowBlur = 0;
     }
-    const motos = jeu.adv ? [jeu.moi, jeu.adv] : [jeu.moi];
+    const motos = jeu.motos;
     for (const mo of motos) {
       const [px, py] = pos(mo.x, mo.y), cm = couleurSlot(mo.slot, now);
       ctx.shadowColor = cm; ctx.shadowBlur = 8 * u;
@@ -3609,17 +3920,20 @@ function dessinerHUD(v, H, now) {
   ctx.fillText('BOOST', gx + gw + 8 * u, gy + 10 * u);
 
   // Bandeau d'arrivée dans la moitié concernée
-  const temps = v.estMoi ? jeu.monTemps : jeu.tempsAdv;
+  const jm = jeu.joueurs[m.slot];
+  const temps = v.estMoi ? jeu.monTemps : (jm ? jm.temps : null);
+  const resteFin = jeu.mode === 'multi' && jeu.finDelai !== null && !jeu.classementFinal
+    ? Math.max(0, Math.ceil((jeu.finDelai - (now - jeu.departA)) / 1000)) : null;
   if (temps !== null && jeu.phase === 'course') {
     ctx.textAlign = 'center';
     ctx.font = `800 ${30 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
     ctx.fillStyle = '#fff'; ctx.shadowColor = coul; ctx.shadowBlur = 16 * u;
     ctx.fillText('ARRIVÉE  ' + formaterTemps(temps), x0 + w / 2, H * 0.3);
     ctx.shadowBlur = 0;
-    if (v.estMoi && jeu.mode === 'duo' && jeu.tempsAdv === null) {
+    if (v.estMoi && jeu.mode === 'multi' && !jeu.classementFinal) {
       ctx.font = `${15 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
       ctx.fillStyle = '#aab3d8';
-      ctx.fillText('En attente de ' + jeu.nomAdv + '…', x0 + w / 2, H * 0.3 + 30 * u);
+      ctx.fillText('En attente des autres pilotes' + (resteFin !== null ? ' (fin dans ' + resteFin + ' s)' : '…'), x0 + w / 2, H * 0.3 + 30 * u);
     }
   } else if (jeu.phase === 'course' && temps === null) {
     // Chronos : temps total, tour en cours, meilleur tour
@@ -3636,6 +3950,28 @@ function dessinerHUD(v, H, now) {
     }
   }
 
+  // Classement en direct (dans ma vue) : 1er à 4e selon la progression sur le tracé
+  if (v.estMoi && jeu.mode === 'multi' && jeu.phase === 'course') {
+    const cl = classement(), xd = x0 + w - 18 * u;
+    let y = (hautMini + (n > 1 ? 104 : 66)) * u;
+    ctx.textAlign = 'right';
+    ctx.font = `700 ${13 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+    cl.forEach((j, i) => {
+      const lui = j.slot === jeu.slotMoi, texte = ordinal(i + 1) + '  ' + nomSlot(j.slot) + (j.temps !== null ? ' ✓' : '');
+      ctx.fillStyle = lui ? '#fff' : '#c7cdea';
+      ctx.fillText(texte, xd, y);
+      remplirPastille(ctx, j.slot, xd - ctx.measureText(texte).width - 9 * u, y - 4.5 * u, 4.5 * u, now);
+      y += 19 * u;
+    });
+    // Le premier est arrivé : compte à rebours de fin de course
+    if (resteFin !== null && temps === null) {
+      ctx.textAlign = 'center';
+      ctx.font = `800 ${22 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+      ctx.fillStyle = resteFin <= 10 && Math.floor(now / 300) % 2 ? '#ff7070' : '#ffe14d';
+      ctx.fillText('Fin de la course dans ' + resteFin + ' s', x0 + w / 2, Math.max(H * 0.2, 170 * u));
+    }
+  }
+
   // Annonce au passage de la ligne (« Tour 3/5 », « Dernier tour ! »)
   if (m.annonce && !fini && now - m.annonce.t < DUREE_ANNONCE_TOUR_MS) {
     const age = (now - m.annonce.t) / DUREE_ANNONCE_TOUR_MS;
@@ -3647,6 +3983,49 @@ function dessinerHUD(v, H, now) {
     ctx.fillText(m.annonce.texte, x0 + w / 2, H * 0.27);
     ctx.shadowBlur = 0; ctx.globalAlpha = 1;
   }
+}
+
+// Petites vues (3 ou 4 joueurs) : pseudo, couleur, position, tour en cours, vitesse
+function dessinerHUDReduit(v, now) {
+  const u = dpr, m = v.moto, j = jeu.joueurs[m.slot], coul = couleurSlot(m.slot, now);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillRect(v.x, v.y, v.w, 50 * u);
+  remplirPastille(ctx, m.slot, v.x + 16 * u, v.y + 18 * u, 5 * u, now);
+  ctx.textAlign = 'left';
+  ctx.font = `700 ${14 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+  ctx.fillStyle = coul;
+  ctx.fillText(nomSlot(m.slot), v.x + 28 * u, v.y + 23 * u);
+  const rang = j ? classement().indexOf(j) + 1 : 0, arrive = j && j.temps !== null;
+  ctx.font = `600 ${12 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+  ctx.fillStyle = '#fff';
+  ctx.fillText((rang ? ordinal(rang) + '  ·  ' : '') + (arrive ? 'arrivé en ' + formaterTemps(j.temps)
+    : 'Tour ' + Math.min(m.toursFaits + 1, jeu.nbTours) + '/' + jeu.nbTours), v.x + 16 * u, v.y + 41 * u);
+  ctx.textAlign = 'right';
+  ctx.font = `600 ${12 * u}px ui-monospace, Menlo, Consolas, monospace`;
+  ctx.fillStyle = m.ralenti ? '#ff7070' : '#aab3d8';
+  ctx.fillText(Math.round(m.v * 0.5) + ' km/h', v.x + v.w - 10 * u, v.y + 23 * u);
+}
+
+// Petits messages (« Appu a quitté la course »), en haut de ma vue
+function dessinerAvis(now, W) {
+  const u = dpr;
+  let y = 104 * u;
+  ctx.textAlign = 'center';
+  ctx.font = `700 ${15 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+  for (const a of jeu.avis) {
+    const age = now - a.t;
+    if (age > 4000) continue;
+    ctx.globalAlpha = age > 3400 ? (4000 - age) / 600 : 1;
+    const tw = ctx.measureText(a.texte).width;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
+    ctx.fillRect(W / 2 - tw / 2 - 12 * u, y - 18 * u, tw + 24 * u, 26 * u);
+    ctx.fillStyle = '#ffd7a8';
+    ctx.fillText(a.texte, W / 2, y);
+    y += 32 * u;
+  }
+  ctx.globalAlpha = 1;
 }
 
 function dessinerCompteARebours(now, W, H) {
@@ -3671,8 +4050,12 @@ function dessinerPing(W, H) {
   ctx.textAlign = 'center';
   ctx.font = `${11 * u}px ui-monospace, Menlo, Consolas, monospace`;
   ctx.fillStyle = 'rgba(200, 210, 240, 0.65)';
-  let t = 'ping ' + (Reseau.rtt === null ? '…' : Math.round(Reseau.rtt) + ' ms');
-  if (Reseau.latenceDebug) t += ' (dont ' + Reseau.latenceDebug + ' ms simulés)';
+  let t;
+  if (Reseau.estHote) {   // le créateur n'a pas de ping vers lui-même : on affiche celui des invités
+    const l = [...Reseau.liens.values()].map((l) => l.rtt === null ? '…' : Math.round(l.rtt));
+    t = 'créateur · ping des joueurs : ' + (l.length ? l.join(' / ') + ' ms' : '—');
+  } else t = 'ping ' + (Reseau.rtt === null ? '…' : Math.round(Reseau.rtt) + ' ms');
+  if (Reseau.latenceDebug) t += ' (dont ' + Reseau.latenceDebug + ' ms simulés par connexion)';
   ctx.fillText(t, W / 2, H - 10 * u);
 }
 
@@ -3742,7 +4125,7 @@ function majTours() {
 
 // Sélecteurs de véhicule (menu et écran de fin), avec un petit dessin de chaque carrosserie
 function construireSelecteursVehicules() {
-  for (const idZone of ['choix-vehicule', 'res-vehicule']) {
+  for (const idZone of ['choix-vehicule', 'res-vehicule', 'salon-vehicule']) {
     const zone = $(idZone);
     zone.innerHTML = '';
     for (const type of Object.keys(VEHICULES)) {
@@ -3767,11 +4150,12 @@ function construireSelecteursVehicules() {
   }
 }
 function choisirVehicule(type) {
-  if (!VEHICULES[type] || (jeu.mode === 'duo' && jeu.rejouerMoi)) return;
+  if (!VEHICULES[type] || (jeu.mode === 'salon' && jeu.pretMoi)) return;   // « Prêt » : choix figé
   jeu.vehMoi = type;
   try { localStorage.setItem('motos-lumiere-vehicule', type); } catch (e) {}
   document.querySelectorAll('.vehicule-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.type === type));
   majPerso();
+  if (jeu.mode === 'salon') envoyerMesChoix();
 }
 
 // --- « Personnaliser » : couleur de la moto (retenue par le navigateur, envoyée à l'adversaire) ---
@@ -3798,7 +4182,7 @@ function majPerso() {
   $('perso-special').textContent = special === VERT_APPU ? 'Couleur exclusive : vert' : 'Couleur exclusive : arc-en-ciel';
   document.querySelectorAll('.pastille-choix').forEach((b) => b.classList.toggle('choisi', b.dataset.id === jeu.couleurMoi));
   const choisie = couleurPerso(jeu.couleurMoi);
-  $('perso-nom').textContent = special ? '' : choisie ? 'Ta moto : ' + choisie.nom : 'Par défaut : cyan (orange si tu rejoins une partie)';
+  $('perso-nom').textContent = special ? '' : choisie ? 'Ta moto : ' + choisie.nom : 'Par défaut : selon ton ordre d\u2019arrivée dans le salon (cyan, orange, rose, violet)';
   dessinerApercuPerso(performance.now());
 }
 function dessinerApercuPerso(now) {
@@ -3832,9 +4216,10 @@ setInterval(() => {   // l'aperçu arc-en-ciel défile tant que le panneau est o
 
 function afficherMenu(message) {
   jeu.mode = 'menu';
-  jeu.moi = null; jeu.adv = null; jeu.etatAdv = null;
-  jeu.nomAdv = 'Adversaire';
-  jeu.projectiles = []; jeu.particules = []; jeu.flashs = [];
+  jeu.moi = null; jeu.motos = []; jeu.autres = []; jeu.grille = [];
+  jeu.joueurs = [null, null, null, null];
+  jeu.pretMoi = false; jeu.classementFinal = null;
+  jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.avis = [];
   cacherEcrans(); cacher('btn-quitter');
   montrer('ecran-menu');
   const zone = $('menu-message');
@@ -3843,88 +4228,173 @@ function afficherMenu(message) {
 
 function afficherSalon(estHote) {
   jeu.mode = 'salon';
-  cacherEcrans();
+  jeu.moi = null; jeu.motos = []; jeu.autres = [];
+  cacherEcrans(); cacher('btn-quitter');
   montrer('ecran-salon');
   cacher('salon-message'); cacher('salon-couleur');
-  $('salon-titre').textContent = estHote ? 'Partie créée' : 'Rejoindre ' + Reseau.code;
+  $('salon-titre').textContent = estHote ? 'Salon d’attente — ta partie' : 'Salon d’attente — partie ' + Reseau.code;
   $('salon-bloc-code').classList.toggle('cache', !estHote);
-  $('salon-code').textContent = '····';
-  $('salon-lien').value = '';
+  $('salon-reglages').classList.toggle('cache', !estHote);
+  const codePret = Reseau.peer && Reseau.peer.open && estHote;
+  $('salon-code').textContent = codePret ? Reseau.code : '····';
+  $('salon-lien').value = codePret ? lienPartie(Reseau.code) : '';
+  if (estHote) {
+    const sel = $('salon-choix-circuit');
+    sel.innerHTML = '';
+    for (const def of CIRCUITS) {
+      const o = document.createElement('option');
+      o.value = def.id; o.textContent = def.nom + (def.sousTitre ? ' (' + def.sousTitre + ')' : '');
+      sel.append(o);
+    }
+  }
+  majSalonUI();
 }
 
 const nomCompletCircuit = () => 'Circuit : ' + Circuit.nom + (Circuit.sousTitre ? ' (' + Circuit.sousTitre + ')' : '')
   + ' — ' + texteTours(jeu.nbTours);
 
-// Salon : circuit, tours, véhicules et taille des motos (réglages du créateur)
-function majDetailsSalon() {
-  $('salon-circuit').textContent = nomCompletCircuit();
-  const vehMoi = VEHICULES[jeu.vehMoi].nom;
-  let txt = 'Véhicules : ' + jeu.nomMoi + ' (toi) — ' + vehMoi;
-  if (Reseau.conn) txt += ' · ' + jeu.nomAdv + ' — ' + VEHICULES[jeu.vehAdv].nom;
-  $('salon-details').textContent = txt + '\nTaille des motos : ' + Math.round(jeu.echelle * 100) + ' %';
-  $('salon-details').style.whiteSpace = 'pre-line';
+// Salon : liste des joueurs (pseudo, véhicule, couleur, ping, prêt), réglages, boutons
+function majSalonUI() {
+  if (jeu.mode !== 'salon') return;
+  const hote = Reseau.estHote;
+  $('salon-circuit').textContent = nomCompletCircuit() + ' · taille des motos ' + Math.round(jeu.echelle * 100) + ' %';
+  if (hote) { $('salon-choix-circuit').value = jeu.circuitId; $('salon-val-tours').textContent = texteTours(jeu.nbTours); }
+  const ul = $('salon-joueurs');
+  ul.innerHTML = '';
+  const presents = joueursPresents();
+  for (const j of presents) {
+    const li = document.createElement('li');
+    const pastille = document.createElement('span');
+    pastille.className = 'pastille';
+    pastille.style.background = j.couleur === ARC_EN_CIEL ? FOND_ARC_CSS : j.couleur;
+    if (j.couleur !== ARC_EN_CIEL) pastille.style.boxShadow = '0 0 8px ' + j.couleur;
+    const nom = document.createElement('span'); nom.className = 'nom';
+    nom.textContent = j.nom + (j.slot === jeu.slotMoi ? ' (toi)' : '') + (j.slot === 0 ? ' — créateur' : '');
+    const vh = document.createElement('span'); vh.className = 'vh'; vh.textContent = VEHICULES[j.veh].nom;
+    const ping = document.createElement('span'); ping.className = 'ping';
+    const rtt = j.slot === jeu.slotMoi && !hote ? Reseau.rtt : j.rtt;
+    ping.textContent = j.slot === 0 ? 'hôte' : (rtt === null || rtt === undefined ? '…' : Math.round(rtt) + ' ms');
+    const etat = document.createElement('span');
+    const pret = j.slot === 0 || j.pret;
+    etat.className = 'etat' + (pret ? ' pret' : ''); etat.textContent = pret ? 'Prêt' : 'Pas prêt';
+    li.append(pastille, nom, vh, ping, etat);
+    ul.append(li);
+  }
+  for (let k = presents.length; k < NB_JOUEURS_MAX; k++) {
+    const li = document.createElement('li'); li.className = 'vide'; li.textContent = 'place libre';
+    ul.append(li);
+  }
+  // Couleurs changées pour cette course (couleur déjà prise par quelqu'un arrivé avant)
+  const changes = presents.filter((j) => j.change);
+  if (changes.length) {
+    $('salon-couleur').textContent = changes.map((j) => j.slot === jeu.slotMoi
+      ? 'Ta couleur est déjà prise : tu rouleras en ' + nomCouleur(j.couleur) + ' pour cette course.'
+      : j.nom + ' roulera en ' + nomCouleur(j.couleur) + ' (couleur déjà prise).').join(' ');
+    montrer('salon-couleur');
+  } else cacher('salon-couleur');
+  document.querySelectorAll('#salon-vehicule .vehicule-carte').forEach((b) => {
+    b.classList.toggle('choisi', b.dataset.type === jeu.vehMoi);
+    b.disabled = !hote && jeu.pretMoi;
+  });
+  const lancer = $('btn-lancer'), pretB = $('btn-pret');
+  lancer.classList.toggle('cache', !hote);
+  pretB.classList.toggle('cache', hote || jeu.slotMoi < 1);
+  if (hote) {
+    lancer.disabled = !peutLancer();
+    const attente = presents.filter((j) => j.slot !== 0 && !j.pret).map((j) => j.nom);
+    lancer.textContent = presents.length < 2 ? 'Lancer la course (il faut au moins 2 joueurs)'
+      : attente.length ? 'Lancer la course (en attente : ' + attente.join(', ') + ')' : 'Lancer la course 🏁';
+  } else {
+    const synchro = Reseau.echantillons.length >= 3;
+    pretB.disabled = !synchro;
+    pretB.classList.toggle('pret', jeu.pretMoi);
+    pretB.textContent = !synchro ? 'Synchronisation des horloges…' : jeu.pretMoi ? 'Prêt(e) ✓ (cliquer pour annuler)' : 'Je suis prêt(e)';
+  }
+  $('salon-details').textContent = hote ? '' : 'Le créateur choisit le circuit et lance la course quand tout le monde est prêt.';
 }
 
 function majSalon(texte) { $('salon-statut').textContent = texte; }
 
 function retourMenu() {
-  envoyer({ t: 'bye' });
+  diffuser('bye', {}, false);
   quitterReseau();
   afficherMenu();
 }
 
+// Multijoueur : « Rejouer » ramène au salon d'attente (même circuit) ; le créateur relance
+function retournerAuSalon() {
+  for (const j of jeu.joueurs) if (j) { j.moto = null; j.etat = null; }
+  jeu.pretMoi = false;
+  afficherSalon(Reseau.estHote);
+  majSalon(Reseau.estHote ? 'Lance la course quand tout le monde est prêt.' : 'Coche « Prêt » quand tu es prêt(e) !');
+  envoyerMesChoix();
+}
+
+function trierClassementFinal() {
+  jeu.classementFinal.sort((a, b) => (a.temps !== null || b.temps !== null)
+    ? (a.temps ?? Infinity) - (b.temps ?? Infinity) : b.progres - a.progres);
+}
+
 function afficherResultats() {
+  if (jeu.mode === 'solo') {
+    jeu.classementFinal = [{ slot: 0, nom: jeu.nomMoi, type: jeu.moi.type, temps: jeu.monTemps, mt: jeu.moi.meilleurTour, progres: jeu.moi.progres }];
+  } else {
+    jeu.classementFinal = classement().map((j) => ({ slot: j.slot, nom: j.nom, type: j.moto.type, temps: j.temps,
+      mt: j.slot === jeu.slotMoi ? jeu.moi.meilleurTour : (j.mt ?? j.moto.meilleurTour), progres: j.moto.progres }));
+    jeu.moi.arrivee = true;            // fin de course pour tout le monde : ma moto s'arrête
+    if (Reseau.estHote) { jeu.courseEnCours = false; diffuserSalon(); }   // le salon rouvre aux nouveaux joueurs
+  }
+  cacher('btn-quitter');
   montrer('ecran-resultats');
   majResultats();
 }
 
 function majResultats() {
-  if ($('ecran-resultats').classList.contains('cache')) return;
+  if ($('ecran-resultats').classList.contains('cache') || !jeu.classementFinal) return;
   const table = $('res-table');
   table.innerHTML = '';
-  const lignes = [{ nom: jeu.nomMoi + ' (toi)', temps: jeu.monTemps, slot: jeu.slotMoi,
-    mt: jeu.moi.meilleurTour, type: jeu.moi.type }];
-  if (jeu.mode === 'duo') lignes.push({ nom: jeu.nomAdv, temps: jeu.tempsAdv, slot: 1 - jeu.slotMoi,
-    mt: jeu.meilleurTourAdv ?? jeu.adv.meilleurTour, type: jeu.adv.type });
-  lignes.sort((a, b) => (a.temps ?? 1e12) - (b.temps ?? 1e12));
-  const meilleur = lignes[0].temps;
+  const lignes = jeu.classementFinal, meilleur = lignes[0].temps;
   const entete = document.createElement('tr');
-  for (const t of ['', 'Temps total', 'Meilleur tour', '']) { const th = document.createElement('th'); th.textContent = t; entete.append(th); }
+  for (const t of ['', '', 'Temps total', 'Meilleur tour', '']) { const th = document.createElement('th'); th.textContent = t; entete.append(th); }
   table.append(entete);
-  for (const l of lignes) {
+  lignes.forEach((l, i) => {
     const tr = document.createElement('tr');
-    const tdN = document.createElement('td'), tdT = document.createElement('td'), tdM = document.createElement('td'), tdE = document.createElement('td');
+    const tdR = document.createElement('td'), tdN = document.createElement('td'), tdT = document.createElement('td'),
+      tdM = document.createElement('td'), tdE = document.createElement('td');
+    tdR.className = 'rang'; tdR.textContent = l.temps !== null ? ordinal(i + 1) : '—';
     const pastille = document.createElement('span');
     const coul = couleurSlot(l.slot);
     pastille.className = 'pastille'; pastille.style.background = coul; pastille.style.boxShadow = '0 0 8px ' + coul;
-    if (estArcSlot(l.slot)) pastille.style.background = 'conic-gradient(#ff3b3b, #ffd400, #39ff14, #00f0ff, #3d7dff, #c25bff, #ff3b3b)';
+    if (estArcSlot(l.slot)) pastille.style.background = FOND_ARC_CSS;
     const type = document.createElement('span'); type.className = 'type-vehicule'; type.textContent = VEHICULES[l.type].nom;
-    tdN.append(pastille, document.createTextNode(l.nom), type);
-    tdT.className = 'temps'; tdT.textContent = formaterTemps(l.temps);
+    tdN.append(pastille, document.createTextNode(l.nom + (l.slot === jeu.slotMoi && jeu.mode !== 'solo' ? ' (toi)' : '')), type);
+    tdT.className = 'temps'; tdT.textContent = l.temps !== null ? formaterTemps(l.temps) : 'Non classé';
     tdM.className = 'temps petit'; tdM.textContent = formaterTemps(l.mt);
-    tdE.className = 'ecart'; tdE.textContent = l.temps !== meilleur ? '+' + ((l.temps - meilleur) / 1000).toFixed(2) + ' s' : '';
-    tr.append(tdN, tdT, tdM, tdE);
+    tdE.className = 'ecart'; tdE.textContent = l.temps !== null && meilleur !== null && l.temps !== meilleur ? '+' + ((l.temps - meilleur) / 1000).toFixed(2) + ' s' : '';
+    tr.append(tdR, tdN, tdT, tdM, tdE);
+    if (l.slot === jeu.slotMoi && jeu.mode !== 'solo') tr.className = 'moi';
     table.append(tr);
-  }
+  });
   document.querySelectorAll('#res-vehicule .vehicule-carte').forEach((b) => {
-    b.disabled = jeu.mode === 'duo' && jeu.rejouerMoi;
+    b.disabled = false;
     b.classList.toggle('choisi', b.dataset.type === jeu.vehMoi);
   });
   const titre = $('res-titre'), info = $('res-info'), btn = $('btn-rejouer');
   $('res-circuit').textContent = nomCompletCircuit();
+  btn.disabled = false;
   if (jeu.mode === 'solo') {
     titre.textContent = jeu.nbTours > 1 ? 'Course terminée !' : 'Tour terminé !';
     info.textContent = '';
-    btn.disabled = false; btn.textContent = 'Rejouer (même circuit)';
+    btn.textContent = 'Rejouer (même circuit)';
     return;
   }
-  if (jeu.monTemps < jeu.tempsAdv) titre.textContent = 'Victoire ! 🏆';
-  else if (jeu.monTemps > jeu.tempsAdv) titre.textContent = 'Défaite…';
-  else titre.textContent = 'Égalité parfaite !';
-  if (jeu.rejouerMoi) { btn.disabled = true; btn.textContent = 'En attente de ' + jeu.nomAdv + '…'; }
-  else { btn.disabled = false; btn.textContent = 'Rejouer (même circuit)'; }
-  const tirs = 'Tirs réussis : ' + jeu.nbTouchesInfligees + ' · reçus : ' + jeu.nbTouchesRecues;
-  info.textContent = jeu.rejouerAdv && !jeu.rejouerMoi ? jeu.nomAdv + ' veut rejouer !' : tirs;
+  const rang = lignes.findIndex((l) => l.slot === jeu.slotMoi) + 1, moi = lignes[rang - 1];
+  if (!moi || moi.temps === null) titre.textContent = 'Non classé…';
+  else if (rang === 1) titre.textContent = lignes.length > 1 ? 'Victoire ! 🏆' : 'Course terminée !';
+  else titre.textContent = 'Tu termines ' + ordinal(rang) + ' sur ' + lignes.length;
+  if (lignes.length > 1 && lignes[1].temps !== null && lignes[0].temps === lignes[1].temps && rang <= 2) titre.textContent = 'Égalité parfaite !';
+  btn.textContent = 'Rejouer (retour au salon, même circuit)';
+  info.textContent = 'Tirs réussis : ' + jeu.nbTouchesInfligees + ' · reçus : ' + jeu.nbTouchesRecues;
 }
 
 // --- Clavier : flèches + espace + D, sans faire défiler la page ---
@@ -3933,9 +4403,9 @@ const CORRESPONDANCE = { ArrowLeft: 'gauche', ArrowRight: 'droite', ArrowUp: 'ha
 function enSaisie() { const el = document.activeElement; return el && el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'range'); }
 const estToucheTir = (e) => (e.key && e.key.toLowerCase() === 'd'); // « d » ou « D », AZERTY comme QWERTY
 addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && (jeu.mode === 'solo' || jeu.mode === 'duo')) { retourMenu(); return; }
+  if (e.code === 'Escape' && (jeu.mode === 'solo' || jeu.mode === 'multi')) { retourMenu(); return; }
   if (estToucheTir(e)) {
-    if (enSaisie() || (jeu.mode !== 'solo' && jeu.mode !== 'duo')) return;
+    if (enSaisie() || (jeu.mode !== 'solo' && jeu.mode !== 'multi')) return;
     e.preventDefault();
     if (!e.repeat) jeu.demandeTir = true;   // un appui = un tir (pas de répétition automatique)
     return;
@@ -3979,12 +4449,29 @@ $('btn-copier').onclick = async () => {
 $('btn-rejouer').onclick = (e) => {
   e.currentTarget.blur();
   if (jeu.mode === 'solo') { lancerCourseLocale(performance.now() + COMPTE_A_REBOURS_MS, jeu.idCourse + 1); return; }
-  if (jeu.mode !== 'duo' || jeu.rejouerMoi) return;
-  jeu.rejouerMoi = true;
-  envoyerFiable({ t: 'rejouer', r: jeu.idCourse, v: jeu.vehMoi });
-  majResultats();
-  verifierRejouer();
+  if (jeu.mode === 'multi') retournerAuSalon();
 };
+$('btn-pret').onclick = (e) => {
+  e.currentTarget.blur();
+  if (jeu.mode !== 'salon' || Reseau.estHote || Reseau.echantillons.length < 3) return;
+  jeu.pretMoi = !jeu.pretMoi;
+  envoyerMesChoix();
+};
+$('btn-lancer').onclick = (e) => { e.currentTarget.blur(); lancerCourseHote(); };
+$('salon-choix-circuit').onchange = (e) => {
+  if (!Reseau.estHote || !CIRCUITS_PRETS[e.target.value]) return;
+  circuitChoisi = e.target.value;
+  utiliserCircuit(circuitChoisi);
+  diffuserSalon();
+};
+const changerToursSalon = (d) => {
+  if (!Reseau.estHote) return;
+  toursChoisis = jeu.nbTours = borne(jeu.nbTours + d, TOURS_MIN, TOURS_MAX);
+  majTours();
+  diffuserSalon();
+};
+$('salon-tours-moins').onclick = () => changerToursSalon(-1);
+$('salon-tours-plus').onclick = () => changerToursSalon(1);
 $('btn-menu-res').onclick = retourMenu;
 $('btn-tours-moins').onclick = () => { toursChoisis = Math.max(TOURS_MIN, toursChoisis - 1); majTours(); };
 $('btn-tours-plus').onclick = () => { toursChoisis = Math.min(TOURS_MAX, toursChoisis + 1); majTours(); };
@@ -3994,7 +4481,9 @@ $('curseur-taille').addEventListener('input', (e) => {
   try { localStorage.setItem('motos-lumiere-taille', String(tailleChoisie)); } catch (e2) {}
 });
 $('btn-alerte-menu').onclick = () => afficherMenu();
-addEventListener('beforeunload', () => { try { if (Reseau.conn) Reseau.conn.send({ t: 'bye' }); } catch (e) {} });
+addEventListener('beforeunload', () => {
+  for (const l of Reseau.liens.values()) try { if (l.conn.open) l.conn.send({ t: 'bye', de: jeu.slotMoi }); } catch (e) {}
+});
 addEventListener('resize', redimensionner);
 
 // --- Démarrage ---
@@ -4041,14 +4530,24 @@ addEventListener('resize', redimensionner);
   requestAnimationFrame(boucle);
   // Démarrage automatique (utile pour les tests) : ?auto=creer | ?auto=rejoindre&partie=ABCD | ?auto=solo
   const auto = params.get('auto');
-  if (auto === 'creer') $('btn-creer').click();
-  else if (auto === 'rejoindre' && code.length === 4) $('btn-rejoindre').click();
+  if (auto === 'creer') {
+    $('btn-creer').click();
+    // Tests : ?lancer=3 lance la course dès que 3 joueurs sont là et prêts
+    const n = parseInt(params.get('lancer'), 10);
+    if (n >= 2) setInterval(() => { if (jeu.mode === 'salon' && joueursPresents().length >= n && peutLancer()) lancerCourseHote(); }, 300);
+  }
+  else if (auto === 'rejoindre' && code.length === 4) {
+    $('btn-rejoindre').click();
+    // Tests : ?pret=1 coche « Prêt » dès que l'horloge est synchronisée (et à chaque retour au salon)
+    if (params.get('pret') === '1') setInterval(() => { if (jeu.mode === 'salon' && !jeu.pretMoi && jeu.slotMoi > 0 && Reseau.echantillons.length >= 3) $('btn-pret').click(); }, 300);
+  }
   else if (auto === 'solo') $('btn-solo').click();
 })();
 
 // Accès de débogage depuis la console
 window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUITS_PRETS, VEHICULES, positionGanesh, rendu,
   tirer: () => { jeu.demandeTir = true; }, pasSimulation, projeter, pointA, positionCrabe, PIEGES, PAS_SIMULATION,
+  diffuser, surMessage, classement, placeGrille, retournerAuSalon, lancerCourseHote,
   demarrerSolo: (circuit, vehicule) => { circuitChoisi = circuit; jeu.vehMoi = vehicule; lancerSolo(); } };
 </script>
 </body>
