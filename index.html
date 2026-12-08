@@ -178,6 +178,43 @@
   #btn-quitter { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); width: auto; margin: 0;
     padding: 4px 12px; font-size: 12px; font-weight: 500; background: rgba(4, 5, 10, 0.7);
     color: var(--gris); border: 1px solid #2b3360; box-shadow: none; z-index: 5; }
+
+  /* Grand Prix : liste des circuits, présentation, classement général, podium */
+  .liste-gp .circuit-carte:disabled { opacity: 1; cursor: default; }
+  .liste-gp .num { color: #ffe14d; font-weight: 800; margin-right: 3px; }
+  .table-gp { font-size: 15px; }
+  .table-gp th { font-size: 11px; color: var(--gris); font-weight: 600; padding: 0 5px 4px; text-align: right; }
+  .table-gp th:nth-child(-n+3) { text-align: left; }
+  .table-gp td { padding: 7px 5px; }
+  .table-gp td.pts { text-align: right; font-weight: 800; font-family: ui-monospace, Menlo, monospace; }
+  .table-gp td.petit-pts { text-align: right; color: var(--gris); font-size: 13px; font-family: ui-monospace, Menlo, monospace; }
+  td.gain { text-align: right; color: #7dff9a; font-weight: 800; width: 48px; }
+  td.gain span { display: inline-block; animation: gain-gp 1.6s ease-out both; }
+  @keyframes gain-gp { 0% { opacity: 0; transform: translateY(14px) scale(1.8); } 35% { opacity: 1; transform: translateY(0) scale(1.3); }
+    100% { opacity: 1; transform: scale(1); } }
+  td.fleche { width: 26px; text-align: center; font-weight: 800; font-size: 14px; }
+  .monte { color: #7dff9a; } .descend { color: #ff7070; } .egal { color: #59618a; }
+  tr.parti td { opacity: 0.6; }
+  .mention { font-size: 11px; color: #ffa070; margin-left: 6px; font-weight: 600; }
+  .record { color: #ffe14d; font-weight: 800; font-size: 12px; margin-left: 6px; text-shadow: 0 0 8px rgba(255, 225, 77, 0.6); }
+  .ligne-boutons-gp { display: flex; gap: 10px; }
+  .ligne-boutons-gp button { flex: 1; }
+  #btn-gp-pret.pret { background: #39ff88; border-color: #39ff88; box-shadow: 0 0 14px rgba(57, 255, 136, 0.45); }
+  #gp-attente { text-align: center; color: var(--texte); font-size: 14px; margin: 8px 0 0; }
+  #gp-attente b { color: #ffe14d; }
+  .presentation-gp { text-align: center; }
+  .gp-etiquette { letter-spacing: 6px; color: #ffe14d; font-weight: 800; margin: 0 0 4px; font-size: 13px; text-shadow: 0 0 10px #ffb300; }
+  #pres-trace { width: 100%; max-width: 440px; height: auto; display: block; margin: 6px auto; }
+  .pres-nom { font-size: 32px; font-weight: 900; margin: 6px 0 2px; font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif;
+    text-shadow: 0 0 16px var(--cyan); }
+  .pres-liste { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; font-size: 12px; color: var(--gris); margin-top: 10px; }
+  .pres-liste span { padding: 3px 9px; border: 1px solid #2b3360; border-radius: 12px; font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif; }
+  .pres-liste span.actuel { color: #001014; background: var(--cyan); border-color: var(--cyan); font-weight: 700; }
+  .pres-liste span.fait { color: #59618a; }
+  #podium-canvas { width: 100%; height: auto; display: block; margin-bottom: 6px; }
+  #podium-confettis { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+  #ecran-podium .carte { position: relative; max-height: calc(100vh - 32px); overflow: auto; }
+  #ecran-resultats .carte { max-height: calc(100vh - 32px); overflow: auto; }
 </style>
 </head>
 <body>
@@ -225,8 +262,13 @@
         <li><kbd>Échap</kbd> quitter la course, ou revenir à l'écran précédent ; <kbd>Entrée</kbd> valider</li>
         <li>Course de 1 à 9 tours : le meilleur temps total gagne.</li>
         <li><b>Multijoueur (2 à 4)</b> : crée une partie et envoie le lien ou le code. Dans le salon, chacun personnalise sa moto
-          puis clique sur <b>Prêt</b> ; le créateur choisit circuit et tours, puis <b>Lance la course</b>. Après l'arrivée du premier,
-          les autres ont 30 s pour finir (sinon « Non classé »).</li>
+          puis clique sur <b>Prêt</b> ; le créateur choisit le mode, le circuit et les tours, puis <b>Lance la course</b>.
+          La course attend tout le monde : quand il ne reste qu'un pilote en course, il a 1 minute pour finir (sinon « Non classé »).
+          Ceux qui ont fini regardent la course en spectateurs (← → pour changer de pilote suivi).</li>
+        <li><b>Grand Prix</b> (solo ou multijoueur) : les 5 circuits à la suite (Néon City, Cœur, मेरी छोटी शेरनी, Lune Rouge, LOSAM).
+          Points à chaque course selon la place : 10 / 5 à 2 joueurs, 10 / 6 / 3 à 3, 10 / 7 / 5 / 2 à 4 ; non classé : 0.
+          Entre deux courses, personnalise ta moto puis clique sur <b>Prêt</b> (départ automatique au bout de 30 s).
+          En solo : temps total et records personnels. À la fin : podium !</li>
         <li>Véhicules : <b>Léger</b> (petit, nerveux, très maniable, un peu moins rapide, se fait bousculer), <b>Moyen</b> (équilibré),
           <b>Lourd</b> (grand, lent à démarrer, un peu plus rapide, pousse fort, mais plus facile à toucher)</li>
         <li><b>Lune Rouge</b> : fonce dans les rochers pour les briser (un Lourd y arrive facilement, un Moyen lancé aussi,
@@ -235,7 +277,8 @@
         <li><b>मेरी छोटी शेरनी</b> : des serpents rampent sur la piste le long des murs ; les percuter te ralentit fortement.
           Un seul tir suffit à les chasser (ils reviennent 15 s plus tard).</li>
         <li><b>LOSAM</b> : sur le <b>L</b>, évite les badges bleus (ils vident ta jauge de boost) ; sur le <b>O</b>, passe sur
-          les flèches vertes (turbo gratuit 1,5 s) ; sur le <b>S</b>, des serpents ; dans le <b>A</b>, des caisses partout…
+          les flèches vertes (turbo gratuit 1,5 s) ; sur le <b>S</b>, des serpents ; dans le <b>A</b>, des caisses partout
+          (et quelques-unes ailleurs)…
           et un <b>passage secret</b> sur la barre du A, fermé par un mur de briques (3 tirs, un missile ou une bombe pour le casser ;
           il se reconstruit 20 s plus tard). Le passage est plein de boue : il ne vaut le coup qu'avec le boost !
           Le <b>M</b> mélange un peu de tout.</li>
@@ -256,8 +299,14 @@
 <div id="ecran-solo" class="ecran cache">
   <div class="carte large">
     <h2>Jouer solo</h2>
-    <label>Circuit</label>
+    <label>Mode</label>
+    <div class="segments" id="solo-mode">
+      <button type="button" data-mode="simple"><b>Course simple</b><small>un circuit au choix</small></button>
+      <button type="button" data-mode="gp"><b>Grand Prix</b><small>les 5 circuits à la suite</small></button>
+    </div>
+    <label id="solo-label-circuit">Circuit</label>
     <div id="choix-circuit" class="circuits"></div>
+    <div id="solo-gp-liste" class="circuits liste-gp cache"></div>
     <label>Nombre de tours</label>
     <div class="compteur">
       <button type="button" id="btn-tours-moins" class="secondaire" aria-label="Un tour de moins">−</button>
@@ -313,8 +362,14 @@
       </div>
     </div>
 
-    <label>Circuit <span class="aide" id="salon-aide-circuit"></span></label>
+    <label>Mode <span class="aide" id="salon-aide-mode"></span></label>
+    <div class="segments" id="salon-mode">
+      <button type="button" data-mode="simple"><b>Course simple</b><small>un circuit au choix</small></button>
+      <button type="button" data-mode="gp"><b>Grand Prix</b><small>les 5 circuits à la suite</small></button>
+    </div>
+    <label><span id="salon-label-circuit">Circuit</span> <span class="aide" id="salon-aide-circuit"></span></label>
     <div id="salon-circuits" class="circuits"></div>
+    <div id="salon-gp-liste" class="circuits liste-gp cache"></div>
     <div class="ligne-tours">
       <span class="etiquette">Nombre de tours</span>
       <div class="compteur">
@@ -369,16 +424,57 @@
 <!-- ======================= MODALE : RÉSULTATS ======================= -->
 <div id="ecran-resultats" class="modal cache">
   <div class="carte">
-    <h2 id="res-titre">Arrivée</h2>
-    <p id="res-circuit" class="sous-titre" style="margin:-8px 0 8px"></p>
-    <table id="res-table"></table>
-    <p id="res-info"></p>
-    <div id="res-vehicule-bloc">
-      <label>Véhicule pour la prochaine course</label>
-      <div id="res-vehicule" class="vehicules"></div>
+    <div id="res-partie-course">
+      <h2 id="res-titre">Arrivée</h2>
+      <p id="res-circuit" class="sous-titre" style="margin:-8px 0 8px"></p>
+      <table id="res-table"></table>
+      <p id="res-info"></p>
+      <div id="res-vehicule-bloc">
+        <label>Véhicule pour la prochaine course</label>
+        <div id="res-vehicule" class="vehicules"></div>
+      </div>
+      <button id="btn-rejouer">Rejouer</button>
+      <button id="btn-gp-general" class="cache">Classement général →</button>
     </div>
-    <button id="btn-rejouer">Rejouer</button>
+    <!-- Grand Prix : classement général entre deux courses -->
+    <div id="res-gp" class="cache">
+      <h2 id="gp-titre">Classement général</h2>
+      <p id="gp-sous-titre" class="sous-titre" style="margin:-8px 0 8px"></p>
+      <table id="gp-table" class="table-gp"></table>
+      <p id="gp-attente"></p>
+      <div class="ligne-boutons-gp" id="gp-boutons">
+        <button type="button" class="secondaire btn-personnaliser">🎨 Personnaliser</button>
+        <button type="button" id="btn-gp-pret">Prêt !</button>
+      </div>
+      <button id="btn-gp-podium" class="cache">Voir le podium 🏆</button>
+      <button id="btn-gp-course" class="secondaire">← Classement de la course</button>
+    </div>
     <button id="btn-menu-res" class="secondaire">Retour au menu (changer de circuit)</button>
+  </div>
+</div>
+
+<!-- ======================= MODALE : GRAND PRIX — présentation du circuit ======================= -->
+<div id="ecran-gp-presentation" class="modal cache">
+  <div class="carte large presentation-gp">
+    <p class="gp-etiquette">GRAND PRIX</p>
+    <h2 id="pres-numero">Course 1/5</h2>
+    <canvas id="pres-trace"></canvas>
+    <p id="pres-nom" class="pres-nom"></p>
+    <p id="pres-sous-titre" class="sous-titre" style="margin:0"></p>
+    <div id="pres-liste" class="pres-liste"></div>
+  </div>
+</div>
+
+<!-- ======================= MODALE : GRAND PRIX — podium final ======================= -->
+<div id="ecran-podium" class="modal cache">
+  <canvas id="podium-confettis"></canvas>
+  <div class="carte large">
+    <h2>Grand Prix terminé ! 🏆</h2>
+    <p id="podium-sous-titre" class="sous-titre" style="margin:-8px 0 6px"></p>
+    <canvas id="podium-canvas"></canvas>
+    <table id="podium-table" class="table-gp"></table>
+    <button id="btn-podium-rejouer">Rejouer le Grand Prix</button>
+    <button id="btn-podium-menu" class="secondaire">Retour au menu</button>
   </div>
 </div>
 
@@ -528,8 +624,11 @@ const LOSAM = {
   RAYON_TURBO: 30,
   // S (et M) : serpents (mêmes règles que ceux de मेरी छोटी शेरनी : voir SERPENTS et ENNEMIS)
   SERPENTS_S: 5, SERPENTS_M: 2,
-  // A (et M) : caisses bonus
+  // Caisses bonus : le tour du A reste de loin le plus riche ; quelques-unes ailleurs (jamais dans le passage secret)
   CAISSES_A: 12, CAISSES_M: 4,
+  CAISSES_L: 2, CAISSES_O: 2, CAISSES_S: 2,
+  CAISSES_LIAISON: 2,            // sur la grande vague qui ramène du M au L
+  MARGE_CAISSE: 20,              // écart minimal (px) entre une caisse et une flèche turbo, le trajet d'un badge ou d'un serpent
   // A : passage secret (la barre du A), fermé par un mur cassable
   LARGEUR_PASSAGE: 110,          // plus étroit que la piste (150)
   BOUE_VITESSE: 0.1,             // dans la boue, vitesse max = 10 % de la croisière (−90 %, mesuré : sans boost le passage est plus lent que le A)…
@@ -599,7 +698,22 @@ const SEUIL_TELEPORTATION = 300;      // au-delà de cet écart (px), on recale 
 const DELAI_DECONNEXION_MS = 8000;    // silence total => adversaire considéré parti
 const COMPTE_A_REBOURS_MS = 4000;     // « Prêt ? » puis 3-2-1
 const NB_JOUEURS_MAX      = 4;        // créateur + 3 invités
-const DELAI_FIN_COURSE_MS = 30000;    // après l'arrivée du premier, les autres ont 30 s pour finir
+// Fin de course (tous les modes à plusieurs) : on attend tout le monde. Seul le DERNIER pilote encore en course
+// a une limite : dès que l'avant-dernier passe la ligne, il a 1 minute pour finir (sinon « Non classé »). En solo : aucune limite.
+const DELAI_DERNIER_PILOTE_MS = 60000;
+
+// --- Grand Prix : les 5 circuits à la suite, points selon la place ---
+const GRAND_PRIX = ['neon', 'coeur', 'tigresse', 'lune', 'losam'];   // ordre des courses (identifiants de CIRCUITS)
+// Points selon la place, d'après le nombre de pilotes AU DÉPART de la course ; « Non classé » : 0
+const POINTS_GP = {
+  1: [10],                 // solo : les points de la 1re place à chaque course
+  2: [10, 5],
+  3: [10, 6, 3],
+  4: [10, 7, 5, 2],
+};
+const DELAI_PRET_GP_MS = 30000;       // entre deux courses : départ quand tout le monde est prêt, ou au bout de 30 s
+const PRESENTATION_GP_MS = 4000;      // écran de présentation du circuit avant le compte à rebours
+const AFFICHAGE_COURSE_GP_MS = 5000;  // classement de la course, puis classement général
 const LATENCE_DEBUG_MS    = 300;      // latence aller-retour simulée en mode debug
 
 // Serveurs TURN (relais) : à remplir si la connexion directe échoue sur certains
@@ -777,7 +891,8 @@ const CIRCUITS = [
   {
     // « LOSAM » : le mot écrit façon tag, d'après trace-losam.png. Une ambiance par lettre (street art, Paris,
     // bureau, grotte, parc d'attractions). Pièges : badges (L), turbos (O), serpents (S), caisses et passage
-    // secret (A), un peu de tout (M). Emplacements tirés de LOSAM (nombre par lettre), voir garnirLosam.
+    // secret (A), un peu de tout (M). Caisses : surtout dans le A, quelques-unes dans le M, et 1 ou 2 par lettre et
+    // sur la liaison (jamais dans le passage). Emplacements tirés de LOSAM (nombre par lettre), voir garnirLosam.
     id: 'losam', nom: 'LOSAM', sousTitre: 'le circuit tag',
     largeur: 150, couleurBord: '#ff2bd6', halo: '255, 43, 214',
     lissage: true, subdivisions: 10,
@@ -1368,7 +1483,7 @@ function hashEntier(n) {
   n = (n ^ 61) ^ (n >>> 16); n = Math.imul(n, 9); n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15;
   return (n >>> 0) / 4294967296;
 }
-const modulo = (a, b) => ((a % b) + b) % b;
+function modulo(a, b) { return ((a % b) + b) % b; }   // (déclaration : utilisable dès la construction des circuits)
 const dansVue = (vue, x, y, m) => x > vue.x0 - m && x < vue.x1 + m && y > vue.y0 - m && y < vue.y1 + m;
 
 // Piste « néon » classique (asphalte sombre, halo, bord lumineux, pointillés)
@@ -2607,12 +2722,6 @@ function garnirLosam(c, def) {
   const serieF = (n, marge) => Array.from({ length: n }, (_, k) => marge + (1 - 2 * marge) * (k + 0.5) / n);
   const surPiste = (s, lat) => { const p = pointSur(c, s); return { x: p.x + Math.sin(p.a) * lat, y: p.y - Math.cos(p.a) * lat, a: p.a }; };
   let g = c.graine;
-  // Caisses : tout le long du tour du A (jambes et sommet), quelques-unes dans le M
-  const lats = [-34, 0, 34, 0];
-  c.boites = [
-    ...serieF(LOSAM.CAISSES_A, 0.06).map((f, k) => surPiste(dans('A', f), lats[k % 4])),
-    ...serieF(LOSAM.CAISSES_M, 0.1).map((f, k) => surPiste(dans('M', f + 0.04), lats[(k + 1) % 4])),
-  ].map(({ x, y }) => ({ x, y }));
   // Serpents : le long du S (murs alternés), et dans le M
   const longS = (P.S[0].b - P.S[0].a) / LOSAM.SERPENTS_S * 0.85;
   c.serpents = [
@@ -2622,7 +2731,7 @@ function garnirLosam(c, def) {
   // Badges : partout sur le L (sa jambe, son pied, son dos), et dans le M
   const L = P.L[0], longL = (L.b - L.a) / LOSAM.BADGES_L;
   c.badges = [
-    ...serieF(LOSAM.BADGES_L, 0.02).map((f) => ({ s: L.a + (L.b - L.a) * f, long: longL * 0.95 })),
+    ...serieF(LOSAM.BADGES_L, 0.02).map((f) => ({ s: L.a + (L.b - L.a) * f, long: longL * 0.75 })),   // (petits espaces entre les zones : place pour 2 caisses)
     ...serieF(LOSAM.BADGES_M, 0.15).map((f) => ({ s: dans('M', f), long: 300 })),
   ].map((b) => construireBadge(c, b, (g += 7907)));
   // Flèches turbo : tout le long du O (en quinconce), quelques-unes dans le M ; orientées dans le sens de course
@@ -2631,6 +2740,14 @@ function garnirLosam(c, def) {
     ...serieF(LOSAM.TURBOS_O, 0.05).map((f, k) => surPiste(dans('O', f), latsT[k % 6])),
     ...serieF(LOSAM.TURBOS_M, 0.08).map((f, k) => surPiste(dans('M', f), latsT[(k + 1) % 6])),
   ];
+  // Caisses : tout le long du tour du A (jambes et sommet), quelques-unes dans le M…
+  const lats = [-34, 0, 34, 0];
+  c.boites = [
+    ...serieF(LOSAM.CAISSES_A, 0.06).map((f, k) => ({ ...surPiste(dans('A', f), lats[k % 4]), s: dans('A', f) })),
+    ...serieF(LOSAM.CAISSES_M, 0.1).map((f, k) => ({ ...surPiste(dans('M', f + 0.04), lats[(k + 1) % 4]), s: dans('M', f + 0.04) })),
+  ].map(({ x, y, s }) => ({ x, y, s }));
+  // …et quelques-unes sur le reste du tour, là où ni flèche turbo, ni badge, ni serpent ne passe
+  c.boites = caissesLibres(c, P, c.boites, [['L', LOSAM.CAISSES_L], ['O', LOSAM.CAISSES_O], ['S', LOSAM.CAISSES_S], ['V', LOSAM.CAISSES_LIAISON]]);
   // Mur cassable : en travers du passage, juste après le bord de la piste (là où était la barre noire du dessin)
   const r = c.raccourci;
   if (r) {
@@ -2638,6 +2755,45 @@ function garnirLosam(c, def) {
     c.mur = { x: r.xs[0] + Math.cos(a) * u, y: r.ys[0] + Math.sin(a) * u, a,
       hu: LOSAM.EPAISSEUR_MUR / 2, hl: r.demi + 26 };
   }
+}
+
+// Caisses posées hors des trajectoires : on échantillonne les flèches, les trajets complets des badges et des têtes
+// de serpent, puis, dans chaque portion, on garde les emplacements les plus éloignés de tout (bien espacés entre eux).
+// Une caisse déjà placée (A, M) trop près d'une trajectoire est décalée un peu, au meilleur endroit voisin.
+function caissesLibres(c, P, existantes, demandes) {
+  const obst = [];
+  for (const t of c.turbos) obst.push({ x: t.x, y: t.y, r: LOSAM.RAYON_TURBO });
+  for (const b of c.badges) for (let k = 0; k < 240; k++) { const p = b.pos(b.T * k / 240); obst.push({ x: p.x, y: p.y, r: LOSAM.RAYON_BADGE }); }
+  for (const sp of c.serpents) for (let k = 0; k < 300; k++) { const p = sp.tete(sp.T * k / 300); obst.push({ x: p.x, y: p.y, r: sp.rayon }); }
+  const marge = (x, y) => { let m = Infinity; for (const o of obst) { const d = Math.hypot(o.x - x, o.y - y) - o.r; if (d < m) m = d; } return m; };
+  const res = existantes.map((b) => {
+    if (marge(b.x, b.y) >= LOSAM.MARGE_CAISSE) return { x: b.x, y: b.y };
+    let best = { x: b.x, y: b.y, m: marge(b.x, b.y) };
+    for (let ds = -80; ds <= 80; ds += 10) for (let lat = -40; lat <= 40; lat += 10) {
+      const p = pointSur(c, b.s + ds), x = p.x + Math.sin(p.a) * lat, y = p.y - Math.cos(p.a) * lat, m = marge(x, y);
+      if (m > best.m) best = { x, y, m };
+    }
+    return { x: best.x, y: best.y };
+  });
+  for (const [l, n] of demandes) {
+    if (!n || !P[l] || !P[l].length) continue;
+    const r = P[l].reduce((a, b) => (b.b - b.a > a.b - a.a ? b : a));        // la plus longue portion de la lettre
+    const cand = [];
+    for (let f = 0.08; f <= 0.92; f += 0.01) for (const lat of [-40, -20, 0, 20, 40]) {
+      const p = pointSur(c, r.a + (r.b - r.a) * f), x = p.x + Math.sin(p.a) * lat, y = p.y - Math.cos(p.a) * lat;
+      cand.push({ x, y, f, m: marge(x, y) });
+    }
+    cand.sort((a, b) => b.m - a.m);
+    const pris = [];
+    for (const q of cand) {
+      if (pris.length >= n) break;
+      if (q.m < LOSAM.MARGE_CAISSE) break;
+      if (pris.some((o) => Math.abs(o.f - q.f) < 0.6 / n)) continue;           // réparties le long de la portion
+      pris.push(q);
+    }
+    res.push(...pris.map(({ x, y }) => ({ x, y })));
+  }
+  return res;
 }
 
 // Le mur est-il debout ? (un ennemi destructible de plus, dont l'hôte gère les points de vie)
@@ -3689,7 +3845,9 @@ function hotePerdu(texte) {
   quitterReseau();
   if (!enCourse) { afficherMenu(texte + ' Retour au menu.'); return; }
   jeu.mode = 'deconnecte';
-  cacher('ecran-resultats');
+  jeu.gp = null;
+  arreterConfettis();
+  ['ecran-resultats', 'ecran-gp-presentation', 'ecran-podium', 'panneau-perso'].forEach(cacher);
   $('alerte-titre').textContent = 'Partie terminée';
   $('alerte-texte').textContent = texte + ' Retour au menu.';
   montrer('ecran-alerte');
@@ -3712,7 +3870,11 @@ const jeu = {
   compteurChoix: 0,      // hôte : date (compteur) du dernier choix de couleur ou de pseudo exclusif de chacun
   pretMoi: false,        // invité : « Prêt » coché dans le salon
   courseEnCours: false,  // hôte : une course est lancée (on refuse les nouveaux)
-  idCourse: 0, departA: 0, monTemps: null,
+  idCourse: 0, departA: 0, monTemps: null, suivi: -1,
+  modeGP: false,         // mode choisi : « Course simple » (false) ou « Grand Prix » (true)
+  gp: null,              // Grand Prix en cours (voir nouveauGP) ; en multijoueur, calculé par le créateur et diffusé
+  gpBase: null,          // hôte : Grand Prix avant de compter la dernière course (pour recompter une arrivée tardive)
+  etapeRes: 'course',    // Grand Prix : écran de fin affiché ('course' puis 'general')
   termine: false, finDelai: null, classementFinal: null,
   avis: [],              // petits messages affichés pendant la course (« Appu a quitté la course »)
   boites: [], projectiles: [], particules: [], flashs: [], coeursFx: [],
@@ -3826,13 +3988,15 @@ function listeSalon() {
 function diffuserSalon() {
   if (!Reseau.estHote) return;
   attribuerCouleurs();
-  diffuser('salon', { joueurs: listeSalon(), c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle });
+  diffuser('salon', { joueurs: listeSalon(), c: jeu.circuitId, n: jeu.nbTours, ech: jeu.echelle, gp: jeu.modeGP ? 1 : 0 });
   if (jeu.mode === 'salon') majSalonUI();
+  if (jeu.gp && visible('ecran-resultats')) majAttenteGP();
 }
 
 // Invité : applique l'état du salon reçu (sans toucher aux motos d'une course en cours)
 function appliquerSalon(m) {
   appliquerReglagesHote(m);
+  if (m.gp !== undefined && jeu.mode === 'salon') jeu.modeGP = !!m.gp;
   if (jeu.mode === 'salon' && CIRCUITS_PRETS[m.c] && (m.c !== jeu.circuitId || Circuit.id !== m.c)) utiliserCircuit(m.c);
   const vus = new Set();
   for (const d of m.joueurs || []) {
@@ -3850,6 +4014,7 @@ function appliquerSalon(m) {
   }
   majCouleursDepuisJoueurs();
   if (jeu.mode === 'salon') majSalonUI();
+  if (jeu.gp && visible('ecran-resultats')) majAttenteGP();
 }
 
 // Hôte : applique les choix d'un joueur (véhicule, couleur, pseudo, prêt). Prendre une couleur ou un pseudo
@@ -3893,7 +4058,8 @@ function retirerJoueur(slot) {
 // Chez tout le monde : sa moto disparaît, la course continue pour les autres
 function joueurParti(j) {
   const enCourse = jeu.mode === 'multi' && jeu.grille.includes(j.slot);
-  afficherAvis(j.nom + (enCourse ? ' a quitté la course' : ' a quitté le salon'));
+  afficherAvis(j.nom + (jeu.gp && jeu.mode === 'multi' ? ' a quitté le Grand Prix' : enCourse ? ' a quitté la course' : ' a quitté le salon'));
+  if (jeu.gp) { joueurQuitteGP(j.slot); if (visible('ecran-resultats')) majResultats(); }
   if (enCourse) {
     jeu.projectiles = jeu.projectiles.filter((p) => p.proprio !== j.slot);
     majListeMotos();
@@ -3908,6 +4074,8 @@ const peutLancer = () => Reseau.estHote && jeu.mode === 'salon' && joueursPresen
 // Hôte : « Lancer la course »
 function lancerCourseHote() {
   if (!peutLancer()) return;
+  if (jeu.modeGP) { lancerGrandPrixHote(); return; }
+  jeu.gp = null;
   const grille = joueursPresents().map((j) => j.slot);    // ordre d'arrivée : le créateur en première place
   const r = jeu.idCourse + 1;
   const at = performance.now() + COMPTE_A_REBOURS_MS;      // instant absolu du départ (horloge commune)
@@ -3939,8 +4107,8 @@ function demarrerCourseMulti(departA, r, grille) {
   lancerCourseLocale(departA, r);
 }
 
-function lancerSolo() {
-  utiliserCircuit(circuitChoisi);
+function lancerSolo(id = circuitChoisi, delai = 0) {
+  utiliserCircuit(id);
   jeu.mode = 'solo';
   jeu.slotMoi = 0;
   jeu.joueurs = [null, null, null, null];
@@ -3950,7 +4118,7 @@ function lancerSolo() {
   majCouleurs();
   cacherEcrans();
   montrer('btn-quitter');
-  lancerCourseLocale(performance.now() + COMPTE_A_REBOURS_MS, jeu.idCourse + 1);
+  lancerCourseLocale(performance.now() + delai + COMPTE_A_REBOURS_MS, jeu.idCourse + 1);
 }
 
 // Démarre (ou redémarre) une course dont le départ est à l'instant local departA.
@@ -3990,7 +4158,8 @@ function pasSimulation(dt, now) {
   if (jeu.mode === 'multi') {
     for (const mo of jeu.autres) majAutreMoto(jeu.joueurs[mo.slot], mo, dt, now);
     // Chocs : chacun applique la poussée à SA moto, face à chacune des autres
-    if (jeu.phase === 'course') for (const mo of jeu.autres) if (jeu.joueurs[mo.slot].etat) chocMotos(jeu.moi, mo);
+    // (une moto arrivée devient un fantôme spectateur : plus de collision)
+    if (jeu.phase === 'course' && !jeu.moi.arrivee) for (const mo of jeu.autres) if (jeu.joueurs[mo.slot].etat && !mo.arrivee) chocMotos(jeu.moi, mo);
   }
   majProjectiles(dt, now, tc);
   majMissiles(dt, now, tc);
@@ -4107,19 +4276,156 @@ function classement() {
 }
 const ordinal = (n) => n === 1 ? '1er' : n + 'e';
 
-// Quand le premier arrive, les autres ont encore DELAI_FIN_COURSE_MS pour finir (horloge commune)
+// La course continue tant que tout le monde n'a pas passé la ligne. Quand il ne reste qu'un pilote en course
+// (l'avant-dernier vient d'arriver), il a DELAI_DERNIER_PILOTE_MS pour finir (horloge commune, même échéance partout).
 function verifierFinCourse(now = performance.now()) {
   if (jeu.classementFinal) return;
   if (jeu.mode === 'solo') { if (jeu.monTemps !== null) afficherResultats(); return; }
   if (jeu.mode !== 'multi' || jeu.phase !== 'course') return;
   const js = jeu.grille.map((s) => jeu.joueurs[s]).filter((j) => j && j.moto);
   const temps = js.filter((j) => j.temps !== null).map((j) => j.temps);
-  if (!temps.length) { jeu.finDelai = null; return; }
-  jeu.finDelai = Math.min(...temps) + DELAI_FIN_COURSE_MS;
-  if (temps.length === js.length || now - jeu.departA >= jeu.finDelai) {
+  jeu.finDelai = js.length >= 2 && temps.length === js.length - 1 ? Math.max(...temps) + DELAI_DERNIER_PILOTE_MS : null;
+  if ((js.length && temps.length === js.length) || (jeu.finDelai !== null && now - jeu.departA >= jeu.finDelai)) {
     jeu.termine = true;
     afficherResultats();
   }
+}
+
+// --- Grand Prix ---
+// En multijoueur, le créateur fait autorité : il compte les points à partir des temps envoyés par chacun (horloge
+// commune) et diffuse le Grand Prix complet (message 'gpres') ; tous les écrans affichent exactement le même classement.
+function nouveauGP(joueurs, solo) {
+  return { ordre: [...GRAND_PRIX], n: GRAND_PRIX.length, i: -1, tours: jeu.nbTours, solo: !!solo,
+    resultats: -1,        // dernière course comptée
+    limite: null,         // horloge commune : départ automatique de la course suivante
+    fini: false,
+    records: [], nouveauxRecords: [],   // solo : record personnel de chaque circuit
+    joueurs: joueurs.map((j) => ({ slot: j.slot, nom: j.nom, couleur: j.couleur, veh: j.veh,
+      pts: [], places: [], temps: [], gain: null, rangPrec: null, parti: false })) };
+}
+const totalPointsGP = (e) => e.pts.reduce((a, b) => a + (b || 0), 0);
+const tempsTotalGP = (e) => e.temps.reduce((a, b) => a + (b || 0), 0);
+// Classement général : les joueurs encore là d'abord ; points, puis nombre de 1res places, de 2es…, puis temps total
+function classementGP(gp) {
+  return [...gp.joueurs].sort((a, b) => {
+    if (a.parti !== b.parti) return a.parti ? 1 : -1;
+    const d = totalPointsGP(b) - totalPointsGP(a);
+    if (d) return d;
+    for (let p = 1; p <= NB_JOUEURS_MAX; p++) {
+      const k = b.places.filter((x) => x === p).length - a.places.filter((x) => x === p).length;
+      if (k) return k;
+    }
+    return tempsTotalGP(a) - tempsTotalGP(b);
+  });
+}
+// Points de la course gp.i, d'après son classement final (arrivés au temps, puis non classés) et le nombre de
+// pilotes au départ (barème POINTS_GP). Ceux qui sont partis en cours de route ne marquent rien.
+function compterCourseGP(gp, lignes, nbDepart) {
+  const avant = classementGP(gp);
+  for (const e of gp.joueurs) { e.rangPrec = avant.indexOf(e) + 1; e.gain = null; }
+  const bareme = POINTS_GP[borne(nbDepart, 1, NB_JOUEURS_MAX)];
+  lignes.forEach((l, k) => {
+    const e = gp.joueurs.find((x) => x.slot === l.slot);
+    if (!e || e.parti) return;
+    const place = l.temps !== null ? k + 1 : 0;
+    e.places[gp.i] = place; e.temps[gp.i] = l.temps;
+    e.pts[gp.i] = e.gain = place ? (bareme[place - 1] || 0) : 0;
+  });
+  gp.resultats = gp.i;
+  gp.fini = gp.i >= gp.n - 1;
+}
+const copieGP = (gp) => JSON.parse(JSON.stringify(gp));
+
+// Fin d'une course du Grand Prix (appelée à l'affichage des résultats)
+function terminerCourseGP() {
+  const gp = jeu.gp;
+  if (!gp || gp.resultats === gp.i) return;
+  if (gp.solo) {
+    compterCourseGP(gp, jeu.classementFinal, 1);
+    noterRecordSolo(gp);
+    gp.limite = gp.fini ? null : performance.now() + DELAI_PRET_GP_MS;
+    return;
+  }
+  if (!Reseau.estHote) return;                     // invité : on attend le classement du créateur
+  jeu.gpBase = copieGP(gp);
+  compterCourseGP(gp, jeu.classementFinal, jeu.grille.length);
+  gp.limite = gp.fini ? null : Math.round(horlogeCommune() + DELAI_PRET_GP_MS);
+  diffuser('gpres', { r: jeu.idCourse, gp, cl: jeu.classementFinal });
+}
+// Hôte : une arrivée reçue juste après la clôture corrige le classement : on recompte la course et on rediffuse
+function recompterCourseGP() {
+  if (!jeu.gp || !jeu.gpBase || !Reseau.estHote || jeu.gp.solo) return;
+  const limite = jeu.gp.limite;
+  jeu.gp = copieGP(jeu.gpBase);
+  compterCourseGP(jeu.gp, jeu.classementFinal, jeu.grille.length);
+  jeu.gp.limite = limite;
+  diffuser('gpres', { r: jeu.idCourse, gp: jeu.gp, cl: jeu.classementFinal });
+}
+
+// Solo : record personnel de chaque circuit (retenu par le navigateur, par nombre de tours)
+const cleRecord = (id, tours) => 'motos-lumiere-record-' + id + '-' + tours;
+function noterRecordSolo(gp) {
+  const id = gp.ordre[gp.i], t = jeu.monTemps, cle = cleRecord(id, gp.tours);
+  let ancien = null;
+  try { ancien = parseFloat(localStorage.getItem(cle)); } catch (e) {}
+  if (!(ancien > 0)) ancien = null;
+  const nouveau = t !== null && (ancien === null || t < ancien);
+  if (nouveau) try { localStorage.setItem(cle, String(Math.round(t))); } catch (e) {}
+  gp.records[gp.i] = nouveau ? t : ancien;
+  gp.nouveauxRecords[gp.i] = nouveau ? (ancien === null ? 'premier' : 'battu') : null;
+}
+
+// Hôte : lance le Grand Prix depuis le salon (les joueurs présents, dans l'ordre d'arrivée)
+function lancerGrandPrixHote() {
+  attribuerCouleurs();
+  jeu.gp = nouveauGP(joueursPresents(), false);
+  lancerCourseGP(0);
+}
+// Solo : lance un Grand Prix seul
+function lancerGrandPrixSolo() {
+  majCouleurs();
+  jeu.gp = nouveauGP([{ slot: 0, nom: jeu.nomMoi, couleur: jeu.couleurs[0], veh: jeu.vehMoi }], true);
+  lancerCourseGP(0);
+}
+// Course i du Grand Prix : présentation du circuit, puis compte à rebours synchronisé
+function lancerCourseGP(i) {
+  const gp = jeu.gp, id = gp.ordre[i];
+  gp.i = i; gp.limite = null;
+  jeu.etapeRes = 'course';
+  jeu.pretMoi = false;
+  if (gp.solo) {
+    lancerSolo(id, PRESENTATION_GP_MS);
+    gp.joueurs[0].veh = jeu.vehMoi; gp.joueurs[0].couleur = jeu.couleurs[0]; gp.joueurs[0].nom = jeu.nomMoi;
+    afficherPresentationGP();
+    return;
+  }
+  if (!Reseau.estHote) return;
+  utiliserCircuit(id);
+  const grille = joueursPresents().map((j) => j.slot);
+  const r = jeu.idCourse + 1, at = performance.now() + PRESENTATION_GP_MS + COMPTE_A_REBOURS_MS;
+  jeu.courseEnCours = true;
+  for (const j of jeu.joueurs) if (j) j.pret = false;            // chacun (créateur compris) redira « Prêt » à la prochaine pause
+  attribuerCouleurs();
+  for (const e of gp.joueurs) { const j = jeu.joueurs[e.slot]; if (j) Object.assign(e, { nom: j.nom, couleur: j.couleur, veh: j.veh }); }
+  diffuser('depart', { at, r, c: id, n: jeu.nbTours, ech: jeu.echelle, grille, joueurs: listeSalon(), gp });
+  demarrerCourseMulti(at, r, grille);
+  afficherPresentationGP();
+}
+// Entre deux courses : départ quand tout le monde est prêt, ou au bout de DELAI_PRET_GP_MS (décidé par le créateur)
+function verifierDepartGP() {
+  const gp = jeu.gp;
+  if (!gp || gp.fini || gp.resultats !== gp.i || !jeu.classementFinal) return;
+  if (gp.solo) {
+    if (jeu.mode === 'solo' && (jeu.pretMoi || performance.now() >= gp.limite)) lancerCourseGP(gp.i + 1);
+    return;
+  }
+  if (!Reseau.estHote || jeu.mode !== 'multi') return;
+  if (joueursPresents().every((j) => j.pret) || horlogeCommune() >= gp.limite) lancerCourseGP(gp.i + 1);
+}
+// Un joueur quitte la partie pendant le Grand Prix : il ne court plus, ses points restent affichés
+function joueurQuitteGP(slot) {
+  const e = jeu.gp && jeu.gp.joueurs.find((x) => x.slot === slot);
+  if (e) e.parti = true;
 }
 
 // --- Gestionnaires des messages ---
@@ -4129,6 +4435,7 @@ surMessage('hello', (m, now, lien) => {          // hôte : un joueur demande à
     envoyerFiableSurLien(lien, { t: 'refus', raison });
     setTimeout(() => lienFerme(lien, 'refus'), 1500);
   };
+  if (jeu.gp && !jeu.gp.fini) { refuser('gp'); return; }
   if (jeu.courseEnCours) { refuser('course'); return; }
   const slot = [1, 2, 3].find((s) => !jeu.joueurs[s]);
   if (slot === undefined) { refuser('pleine'); return; }
@@ -4150,7 +4457,8 @@ surMessage('bienvenue', (m) => {
 surMessage('refus', (m) => {                       // invité : partie complète ou course en cours
   if (Reseau.estHote) return;
   quitterReseau();
-  afficherMulti('rejoindre', m.raison === 'course'
+  afficherMulti('rejoindre', m.raison === 'gp' ? 'Grand Prix en cours, attends la fin : clique à nouveau sur « Rejoindre » quand il sera terminé.'
+    : m.raison === 'course'
     ? 'Course en cours, attends la fin : clique à nouveau sur « Rejoindre » dans un moment pour entrer au salon de la course suivante.'
     : 'Cette partie est déjà complète (4 joueurs).');
 });
@@ -4184,7 +4492,22 @@ surMessage('depart', (m) => {
   if (Reseau.estHote) return;
   appliquerSalon(m);
   utiliserCircuit(CIRCUITS_PRETS[m.c] ? m.c : jeu.circuitId);   // prépare aussi le décor du circuit
+  jeu.gp = m.gp || null;                                         // Grand Prix : état complet envoyé par le créateur
+  if (jeu.gp) { jeu.modeGP = true; jeu.etapeRes = 'course'; }
   demarrerCourseMulti(m.at - Reseau.decalage, m.r, m.grille);
+  if (jeu.gp && jeu.mode === 'multi') afficherPresentationGP();
+});
+// Grand Prix : classement de la course et points, calculés par le créateur (identiques sur tous les écrans)
+surMessage('gpres', (m) => {
+  if (Reseau.estHote || m.r !== jeu.idCourse || jeu.mode !== 'multi' || !m.gp) return;
+  const premier = !jeu.gp || jeu.gp.resultats !== m.gp.resultats;
+  jeu.gp = m.gp;
+  jeu.classementFinal = m.cl || [];
+  jeu.termine = true;
+  if (jeu.moi) jeu.moi.arrivee = true;
+  if (premier) { jeu.etapeRes = 'course'; planifierGeneralGP(); }
+  if (!visible('ecran-resultats')) { cacher('btn-quitter'); montrer('ecran-resultats'); }
+  majResultats();
 });
 surMessage('e', (m) => { if (Reseau.estHote) { const j = recevoirEtat(m); if (j) j.etatAFaireSuivre = m; } });
 surMessage('etats', (m) => { for (const e of m.l || []) recevoirEtat(e); });
@@ -4195,9 +4518,9 @@ surMessage('arrivee', (m) => {
   j.temps = m.temps;
   j.mt = m.mt >= 0 ? m.mt : null;
   // Arrivé à temps mais message reçu juste après la clôture : on corrige le classement final
-  if (jeu.classementFinal && jeu.finDelai !== null && m.temps <= jeu.finDelai) {
+  if (jeu.classementFinal && jeu.finDelai !== null && m.temps <= jeu.finDelai && !(jeu.gp && !Reseau.estHote)) {
     const l = jeu.classementFinal.find((x) => x.slot === m.de);
-    if (l && l.temps === null) { l.temps = m.temps; l.mt = j.mt; trierClassementFinal(); majResultats(); }
+    if (l && l.temps === null) { l.temps = m.temps; l.mt = j.mt; trierClassementFinal(); recompterCourseGP(); majResultats(); }
   }
   verifierFinCourse();
 });
@@ -4283,6 +4606,10 @@ function boucle(t) {
   while (accumulateur >= PAS_SIMULATION) { pasSimulation(PAS_SIMULATION, now); accumulateur -= PAS_SIMULATION; }
   if (jeu.mode === 'multi') envoyerEtat(now);
   rendu(now);
+  if (jeu.gp) {                                          // Grand Prix : fin de la présentation, départ de la course suivante
+    if (now >= jeu.departA - COMPTE_A_REBOURS_MS && !$('ecran-gp-presentation').classList.contains('cache')) cacher('ecran-gp-presentation');
+    verifierDepartGP();
+  }
 }
 
 /* =====================================================================
@@ -4336,15 +4663,31 @@ function construireMiniCarte() {
 
 // Disposition des vues : 1 joueur plein écran ; 2 joueurs, deux moitiés ; 3 ou 4 joueurs, ma vue
 // en grand (70 % de la largeur) et celles des autres empilées dans une colonne à droite.
+// Spectateur (j'ai fini, d'autres roulent encore) : la grande vue suit un pilote encore en course (← → pour changer),
+// les petites vues montrent les autres pilotes encore en course.
 function calculerVues(W, H) {
-  const moi = jeu.moi, autres = jeu.autres;
-  if (!autres.length) return [{ x: 0, y: 0, w: W, h: H, moto: moi, estMoi: true }];
-  if (autres.length === 1) return [{ x: 0, y: 0, w: W / 2, h: H, moto: moi, estMoi: true },
+  let moi = jeu.moi, autres = jeu.autres;
+  const suivie = motoSuivie();
+  if (suivie !== jeu.moi) { moi = suivie; autres = jeu.autres.filter((m) => m !== suivie && !m.arrivee); }
+  const estMoi = moi === jeu.moi;
+  if (!autres.length) return [{ x: 0, y: 0, w: W, h: H, moto: moi, estMoi, principale: true }];
+  if (autres.length === 1) return [{ x: 0, y: 0, w: W / 2, h: H, moto: moi, estMoi, principale: true },
     { x: W / 2, y: 0, w: W / 2, h: H, moto: autres[0], estMoi: false }];
   const wG = Math.round(W * 0.7), n = autres.length;
-  return [{ x: 0, y: 0, w: wG, h: H, moto: moi, estMoi: true },
+  return [{ x: 0, y: 0, w: wG, h: H, moto: moi, estMoi, principale: true },
     ...autres.map((m, i) => ({ x: wG, y: Math.round(i * H / n), w: W - wG,
       h: Math.round((i + 1) * H / n) - Math.round(i * H / n), moto: m, estMoi: false, petite: true }))];
+}
+
+const estSpectateur = () => jeu.mode === 'multi' && jeu.moi && jeu.moi.arrivee && !jeu.termine && !jeu.classementFinal;
+function motoSuivie() {
+  if (!estSpectateur()) return jeu.moi;
+  const enCourse = jeu.autres.filter((m) => !m.arrivee);
+  return enCourse.find((m) => m.slot === jeu.suivi) || enCourse[0] || jeu.moi;
+}
+function changerSuivi(d) {
+  const l = jeu.autres.filter((m) => !m.arrivee), i = l.indexOf(motoSuivie());
+  if (l.length > 1) jeu.suivi = l[modulo(i + d, l.length)].slot;
 }
 
 function rendu(now) {
@@ -5530,6 +5873,7 @@ function dessinerMoto(m, couleur, etiquette, now) {
   const k = m.echelleDessin || 1;
   ctx.save();
   ctx.translate(m.x, m.y);
+  if (jeu.mode === 'multi' && m.arrivee && !jeu.classementFinal) ctx.globalAlpha = 0.28;   // arrivée : fantôme spectateur
   if (etiquette) {
     ctx.font = 'bold 15px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif';
     ctx.textAlign = 'center'; ctx.fillStyle = couleur;
@@ -5633,7 +5977,7 @@ function dessinerHUD(v, H, now) {
   const lgTour = ctx.measureText(texteTour).width;
   ctx.font = `${12 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
   ctx.fillStyle = '#aab3d8';
-  ctx.fillText('  ·  ' + Math.round(prog * 100) + ' %  ·  ' + Circuit.nom, bx + lgTour, by + 27 * u);
+  ctx.fillText('  ·  ' + Math.round(prog * 100) + ' %  ·  ' + (jeu.gp ? 'Grand Prix ' + (jeu.gp.i + 1) + '/' + jeu.gp.n + ' · ' : '') + Circuit.nom, bx + lgTour, by + 27 * u);
 
   // Mini-carte avec boîtes, projectiles et les deux motos
   if (miniCarte) {
@@ -5770,7 +6114,7 @@ function dessinerHUD(v, H, now) {
     if (v.estMoi && jeu.mode === 'multi' && !jeu.classementFinal) {
       ctx.font = `${15 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
       ctx.fillStyle = '#aab3d8';
-      ctx.fillText('En attente des autres pilotes' + (resteFin !== null ? ' (fin dans ' + resteFin + ' s)' : '…'), x0 + w / 2, H * 0.3 + 30 * u);
+      ctx.fillText('En attente des autres pilotes…', x0 + w / 2, H * 0.3 + 30 * u);
     }
   } else if (jeu.phase === 'course' && temps === null) {
     // Chronos : temps total, tour en cours, meilleur tour
@@ -5788,7 +6132,7 @@ function dessinerHUD(v, H, now) {
   }
 
   // Classement en direct (dans ma vue) : 1er à 4e selon la progression sur le tracé
-  if (v.estMoi && jeu.mode === 'multi' && jeu.phase === 'course') {
+  if (v.principale && jeu.mode === 'multi' && jeu.phase === 'course') {
     const cl = classement(), xd = x0 + w - 18 * u;
     let y = (hautMini + (n > 1 ? 104 : 66)) * u;
     ctx.textAlign = 'right';
@@ -5800,12 +6144,28 @@ function dessinerHUD(v, H, now) {
       remplirPastille(ctx, j.slot, xd - ctx.measureText(texte).width - 9 * u, y - 4.5 * u, 4.5 * u, now);
       y += 19 * u;
     });
-    // Le premier est arrivé : compte à rebours de fin de course
-    if (resteFin !== null && temps === null) {
+    // Un seul pilote encore en course : son compte à rebours d'une minute, chez lui et chez les autres
+    if (resteFin !== null) {
+      const dernier = cl.find((j) => j.temps === null);
+      const texte = !dernier ? '' : dernier.slot === jeu.slotMoi ? 'Dernier en course : ' + resteFin + ' s pour finir !'
+        : nomSlot(dernier.slot) + ' a encore ' + resteFin + ' s pour finir';
       ctx.textAlign = 'center';
-      ctx.font = `800 ${22 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+      ctx.font = `900 ${(dernier && dernier.slot === jeu.slotMoi ? 30 : 24) * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
       ctx.fillStyle = resteFin <= 10 && Math.floor(now / 300) % 2 ? '#ff7070' : '#ffe14d';
-      ctx.fillText('Fin de la course dans ' + resteFin + ' s', x0 + w / 2, Math.max(H * 0.2, 170 * u));
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 10 * u;
+      ctx.fillText(texte, x0 + w / 2, Math.max(H * 0.2, 170 * u), w * 0.94);   // rétréci si la vue est étroite
+      ctx.shadowBlur = 0;
+    }
+    // Spectateur : qui je regarde
+    if (estSpectateur()) {
+      ctx.textAlign = 'center';
+      ctx.font = `700 ${15 * u}px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif`;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+      const t = 'Tu as fini en ' + formaterTemps(jeu.monTemps) + ' · tu regardes ' + nomSlot(m.slot)
+        + (jeu.autres.filter((a) => !a.arrivee).length > 1 ? '  (← → pour changer)' : '');
+      const tw = ctx.measureText(t).width;
+      ctx.fillRect(x0 + w / 2 - tw / 2 - 12 * u, H - 92 * u, tw + 24 * u, 28 * u);
+      ctx.fillStyle = '#e6ecff'; ctx.fillText(t, x0 + w / 2, H - 72 * u);
     }
   }
 
@@ -5922,7 +6282,11 @@ function dessinerPing(W, H) {
 const $ = (id) => document.getElementById(id);
 const montrer = (id) => $(id).classList.remove('cache');
 const cacher = (id) => $(id).classList.add('cache');
-function cacherEcrans() { ['ecran-menu', 'ecran-solo', 'ecran-multi', 'ecran-salon', 'ecran-resultats', 'ecran-alerte', 'panneau-perso'].forEach(cacher); }
+function cacherEcrans() {
+  ['ecran-menu', 'ecran-solo', 'ecran-multi', 'ecran-salon', 'ecran-resultats', 'ecran-alerte', 'panneau-perso',
+    'ecran-gp-presentation', 'ecran-podium'].forEach(cacher);
+  arreterConfettis();
+}
 
 const params = new URLSearchParams(location.search);
 let circuitChoisi = CIRCUITS[0].id;   // choix du menu (utilisé en solo et quand on crée une partie)
@@ -6018,8 +6382,10 @@ function choisirVehicule(type) {
   try { localStorage.setItem('motos-lumiere-vehicule', type); } catch (e) {}
   document.querySelectorAll('.vehicule-carte').forEach((b) => b.classList.toggle('choisi', b.dataset.type === type));
   majPerso();
-  if (jeu.mode === 'salon') envoyerMesChoix();
+  if (jeu.mode === 'salon' || entreCoursesGP()) envoyerMesChoix();
 }
+// Grand Prix multijoueur, entre deux courses : on peut changer de véhicule et de couleur
+const entreCoursesGP = () => jeu.mode === 'multi' && jeu.gp && !jeu.gp.solo && !!jeu.classementFinal;
 
 // --- Pseudo : un seul pseudo, saisi à l'accueil ou modifié dans le salon ---
 function fixerPseudo(brut) {
@@ -6109,7 +6475,7 @@ function construirePerso() {
       jeu.couleurMoi = c.id;
       try { localStorage.setItem('motos-lumiere-couleur', c.id); } catch (e) {}
       majPerso();
-      if (jeu.mode === 'salon') envoyerMesChoix();
+      if (jeu.mode === 'salon' || entreCoursesGP()) envoyerMesChoix();
     };
     zone.append(b);
   }
@@ -6149,7 +6515,7 @@ let invitation = null;    // code de la partie quand on arrive par un lien d'inv
 function remettreAZero() {
   jeu.moi = null; jeu.motos = []; jeu.autres = []; jeu.grille = [];
   jeu.joueurs = [null, null, null, null];
-  jeu.pretMoi = false; jeu.classementFinal = null;
+  jeu.pretMoi = false; jeu.classementFinal = null; jeu.gp = null; jeu.gpBase = null;
   jeu.projectiles = []; jeu.particules = []; jeu.flashs = []; jeu.avis = [];
 }
 
@@ -6173,6 +6539,7 @@ function afficherSolo() {
   cacherEcrans();
   montrer('ecran-solo');
   marquerCircuit('choix-circuit', circuitChoisi);
+  majModeUI();
   majTours();
   majPerso();
   $('btn-partir').focus();
@@ -6216,14 +6583,17 @@ function majSalonUI() {
   $('salon-code').textContent = codePret ? Reseau.code : '····';
   $('salon-lien').value = codePret ? lienPartie(Reseau.code) : '';
   $('btn-copier').disabled = !codePret;
-  $('salon-aide-circuit').textContent = hote ? '(c’est toi qui choisis, jusqu’au lancement)' : '(choisi par le créateur de la partie)';
+  $('salon-aide-circuit').textContent = jeu.modeGP ? '' : hote ? '(c’est toi qui choisis, jusqu’au lancement)' : '(choisi par le créateur de la partie)';
+  $('salon-aide-mode').textContent = hote ? '(c’est toi qui choisis)' : '(choisi par le créateur de la partie)';
+  majModeUI();
   marquerCircuit('salon-circuits', jeu.circuitId, hote);
   $('salon-val-tours').textContent = texteTours(jeu.nbTours);
   $('salon-tours-moins').classList.toggle('cache', !hote);
   $('salon-tours-plus').classList.toggle('cache', !hote);
   $('salon-tours-moins').disabled = jeu.nbTours <= TOURS_MIN;
   $('salon-tours-plus').disabled = jeu.nbTours >= TOURS_MAX;
-  $('salon-circuit').textContent = nomCompletCircuit() + ' · taille des motos ' + Math.round(jeu.echelle * 100) + ' %';
+  $('salon-circuit').textContent = (jeu.modeGP ? 'Grand Prix : ' + GRAND_PRIX.length + ' courses — ' + texteTours(jeu.nbTours) + ' par course'
+    : nomCompletCircuit()) + ' · taille des motos ' + Math.round(jeu.echelle * 100) + ' %';
   if (document.activeElement !== $('salon-pseudo') && !minuteurPseudo) $('salon-pseudo').value = jeu.nomMoi;
   const ul = $('salon-joueurs');
   ul.innerHTML = '';
@@ -6263,8 +6633,9 @@ function majSalonUI() {
   if (hote) {
     lancer.disabled = !peutLancer();
     const attente = presents.filter((j) => j.slot !== 0 && !j.pret).map((j) => j.nom);
-    lancer.textContent = presents.length < 2 ? 'Lancer la course (il faut au moins 2 joueurs)'
-      : attente.length ? 'Lancer la course (en attente : ' + attente.join(', ') + ')' : 'Lancer la course 🏁';
+    const quoi = jeu.modeGP ? 'Lancer le Grand Prix' : 'Lancer la course';
+    lancer.textContent = presents.length < 2 ? quoi + ' (il faut au moins 2 joueurs)'
+      : attente.length ? quoi + ' (en attente : ' + attente.join(', ') + ')' : quoi + (jeu.modeGP ? ' 🏆' : ' 🏁');
   } else {
     const synchro = Reseau.echantillons.length >= 3;
     pretB.disabled = !synchro;
@@ -6296,6 +6667,8 @@ function retourMenu() {
 
 // Multijoueur : « Rejouer » ramène au salon d'attente (même circuit) ; le créateur relance
 function retournerAuSalon() {
+  jeu.gp = null; jeu.gpBase = null;
+  arreterConfettis();
   for (const j of jeu.joueurs) if (j) { j.moto = null; j.etat = null; }
   jeu.pretMoi = false;
   afficherSalon(Reseau.estHote);
@@ -6315,20 +6688,43 @@ function afficherResultats() {
     jeu.classementFinal = classement().map((j) => ({ slot: j.slot, nom: j.nom, type: j.moto.type, temps: j.temps,
       mt: j.slot === jeu.slotMoi ? jeu.moi.meilleurTour : (j.mt ?? j.moto.meilleurTour), progres: j.moto.progres }));
     jeu.moi.arrivee = true;            // fin de course pour tout le monde : ma moto s'arrête
-    if (Reseau.estHote) { jeu.courseEnCours = false; diffuserSalon(); }   // le salon rouvre aux nouveaux joueurs
+    if (Reseau.estHote) { jeu.courseEnCours = false; diffuserSalon(); }   // le salon rouvre aux nouveaux joueurs (sauf Grand Prix en cours)
+  }
+  if (jeu.gp) {
+    terminerCourseGP();
+    jeu.etapeRes = 'course';
+    if (jeu.gp.resultats === jeu.gp.i) planifierGeneralGP();
   }
   cacher('btn-quitter');
   montrer('ecran-resultats');
   majResultats();
 }
 
+// Grand Prix : le classement de la course reste affiché quelques secondes, puis le classement général
+function planifierGeneralGP() {
+  const i = jeu.gp.i;
+  setTimeout(() => { if (jeu.gp && jeu.gp.i === i && jeu.etapeRes === 'course' && jeu.gp.resultats === i) { jeu.etapeRes = 'general'; majResultats(); } },
+    AFFICHAGE_COURSE_GP_MS);
+}
+
 function majResultats() {
   if ($('ecran-resultats').classList.contains('cache') || !jeu.classementFinal) return;
+  const gp = jeu.gp, gpCompte = gp && gp.resultats === gp.i;
+  $('ecran-resultats').querySelector('.carte').classList.toggle('large', !!gp);
+  $('res-partie-course').classList.toggle('cache', !!gp && jeu.etapeRes === 'general' && gpCompte);
+  $('res-gp').classList.toggle('cache', !(gp && jeu.etapeRes === 'general' && gpCompte));
+  $('res-vehicule-bloc').classList.toggle('cache', !!gp);
+  $('btn-rejouer').classList.toggle('cache', !!gp);
+  $('btn-gp-general').classList.toggle('cache', !gp);
+  $('btn-gp-general').disabled = !gpCompte;
+  $('btn-gp-general').textContent = gpCompte ? 'Classement général →' : 'Calcul du classement par le créateur…';
+  $('btn-menu-res').textContent = gp ? 'Quitter le Grand Prix (retour au menu)' : 'Retour au menu (changer de circuit)';
+  if (gp && gpCompte) majClassementGP();
   const table = $('res-table');
   table.innerHTML = '';
-  const lignes = jeu.classementFinal, meilleur = lignes[0].temps;
+  const lignes = jeu.classementFinal, meilleur = lignes.length ? lignes[0].temps : null;
   const entete = document.createElement('tr');
-  for (const t of ['', '', 'Temps total', 'Meilleur tour', '']) { const th = document.createElement('th'); th.textContent = t; entete.append(th); }
+  for (const t of ['', '', 'Temps total', 'Meilleur tour', '', ...(gpCompte ? ['Points'] : [])]) { const th = document.createElement('th'); th.textContent = t; entete.append(th); }
   table.append(entete);
   lignes.forEach((l, i) => {
     const tr = document.createElement('tr');
@@ -6345,6 +6741,11 @@ function majResultats() {
     tdM.className = 'temps petit'; tdM.textContent = formaterTemps(l.mt);
     tdE.className = 'ecart'; tdE.textContent = l.temps !== null && meilleur !== null && l.temps !== meilleur ? '+' + ((l.temps - meilleur) / 1000).toFixed(2) + ' s' : '';
     tr.append(tdR, tdN, tdT, tdM, tdE);
+    if (gpCompte) {
+      const e = gp.joueurs.find((x) => x.slot === l.slot), tdP = document.createElement('td');
+      tdP.className = 'gain'; tdP.innerHTML = '<span>+' + ((e && e.pts[gp.i]) || 0) + '</span>';
+      tr.append(tdP);
+    }
     if (l.slot === jeu.slotMoi && jeu.mode !== 'solo') tr.className = 'moi';
     table.append(tr);
   });
@@ -6353,11 +6754,13 @@ function majResultats() {
     b.classList.toggle('choisi', b.dataset.type === jeu.vehMoi);
   });
   const titre = $('res-titre'), info = $('res-info'), btn = $('btn-rejouer');
-  $('res-circuit').textContent = nomCompletCircuit();
+  $('res-circuit').textContent = (gp ? 'Grand Prix · course ' + (gp.i + 1) + '/' + gp.n + ' · ' : '') + nomCompletCircuit();
   btn.disabled = false;
   if (jeu.mode === 'solo') {
     titre.textContent = jeu.nbTours > 1 ? 'Course terminée !' : 'Tour terminé !';
-    info.textContent = '';
+    const nr = gp && gpCompte && gp.nouveauxRecords[gp.i];
+    info.innerHTML = nr === 'battu' ? '<span class="record">Nouveau record !</span>' : nr === 'premier' ? 'Premier temps sur ce circuit : c’est ton record.'
+      : gp && gpCompte && gp.records[gp.i] ? 'Ton record : ' + formaterTemps(gp.records[gp.i]) : '';
     btn.textContent = 'Rejouer (même circuit)';
     return;
   }
@@ -6368,6 +6771,240 @@ function majResultats() {
   if (lignes.length > 1 && lignes[1].temps !== null && lignes[0].temps === lignes[1].temps && rang <= 2) titre.textContent = 'Égalité parfaite !';
   btn.textContent = 'Rejouer (retour au salon, même circuit)';
   info.textContent = 'Adversaires touchés : ' + jeu.nbTouchesInfligees + ' · touché ' + jeu.nbTouchesRecues + ' fois';
+}
+
+// --- Grand Prix : écrans ---
+const nomCircuitGP = (id) => (CIRCUITS_PRETS[id] || {}).nom || id;
+// Pastille de couleur (ou arc-en-ciel) + pseudo, pour les tableaux du Grand Prix
+function cellulePilote(e, gp) {
+  const cel = document.createElement('td'), pastille = document.createElement('span');
+  pastille.className = 'pastille';
+  if (e.couleur === ARC_EN_CIEL) pastille.style.background = FOND_ARC_CSS;
+  else { pastille.style.background = e.couleur; pastille.style.boxShadow = '0 0 8px ' + e.couleur; }
+  cel.append(pastille, document.createTextNode(e.nom + (e.slot === jeu.slotMoi && !gp.solo ? ' (toi)' : '')));
+  if (e.parti) { const m = document.createElement('span'); m.className = 'mention'; m.textContent = 'A quitté la partie'; cel.append(m); }
+  return cel;
+}
+function td(texte, classe) { const c = document.createElement('td'); c.textContent = texte; if (classe) c.className = classe; return c; }
+function entete(table, titres) {
+  const tr = document.createElement('tr');
+  for (const t of titres) { const th = document.createElement('th'); th.textContent = t; tr.append(th); }
+  table.append(tr);
+}
+
+// Classement général (après chaque course) ; en solo : temps de chaque course, record personnel, temps total
+function majClassementGP() {
+  const gp = jeu.gp, table = $('gp-table');
+  table.innerHTML = '';
+  $('gp-titre').textContent = gp.fini ? 'Classement final' : 'Classement général';
+  $('gp-sous-titre').textContent = 'Grand Prix · après la course ' + (gp.i + 1) + '/' + gp.n + ' (' + nomCircuitGP(gp.ordre[gp.i]) + ') · '
+    + texteTours(gp.tours) + ' par course';
+  if (gp.solo) {
+    const e = gp.joueurs[0];
+    entete(table, ['', 'Circuit', 'Temps', 'Record', 'Points']);
+    gp.ordre.forEach((id, i) => {
+      const tr = document.createElement('tr');
+      const rec = td(gp.records[i] ? formaterTemps(gp.records[i]) : '—', 'temps petit');
+      if (gp.nouveauxRecords[i] === 'battu') { const b = document.createElement('span'); b.className = 'record'; b.textContent = 'Nouveau record !'; rec.prepend(b); }
+      tr.append(td(String(i + 1), 'rang'), td(nomCircuitGP(id)), td(i <= gp.i ? (e.temps[i] !== null ? formaterTemps(e.temps[i]) : 'Non classé') : '—', 'temps'),
+        rec, td(i <= gp.i ? String(e.pts[i] || 0) : '', 'pts'));
+      if (i === gp.i) tr.className = 'moi';
+      table.append(tr);
+    });
+    const tr = document.createElement('tr');
+    tr.append(td(''), td('Temps total'), td(formaterTemps(tempsTotalGP(e)), 'temps'), td(''), td(totalPointsGP(e) + ' pts', 'pts'));
+    tr.style.fontWeight = '800';
+    table.append(tr);
+  } else {
+    entete(table, ['', '', 'Pilote', 'Course', 'Total']);
+    classementGP(gp).forEach((e, k) => {
+      const tr = document.createElement('tr'), rang = k + 1;
+      const f = td('', 'fleche');
+      if (e.rangPrec && gp.i > 0) {
+        f.textContent = rang < e.rangPrec ? '▲' : rang > e.rangPrec ? '▼' : '=';
+        f.className += rang < e.rangPrec ? ' monte' : rang > e.rangPrec ? ' descend' : ' egal';
+        f.title = rang < e.rangPrec ? 'gagne ' + (e.rangPrec - rang) + ' place(s)' : rang > e.rangPrec ? 'perd ' + (rang - e.rangPrec) + ' place(s)' : 'même place';
+      }
+      const g = td('', 'gain');
+      if (e.gain !== null && e.gain !== undefined) g.innerHTML = '<span>+' + e.gain + '</span>';
+      tr.append(td(ordinal(rang), 'rang'), f, cellulePilote(e, gp), g, td(totalPointsGP(e) + ' pts', 'pts'));
+      if (e.slot === jeu.slotMoi) tr.className = 'moi';
+      if (e.parti) tr.className += ' parti';
+      table.append(tr);
+    });
+  }
+  $('gp-boutons').classList.toggle('cache', gp.fini);
+  $('btn-gp-podium').classList.toggle('cache', !gp.fini);
+  majAttenteGP();
+}
+// Entre deux courses : compte à rebours et joueurs prêts
+function majAttenteGP() {
+  const gp = jeu.gp, zone = $('gp-attente'), btn = $('btn-gp-pret');
+  if (!gp || gp.resultats !== gp.i) return;
+  if (gp.fini) { zone.textContent = 'C’était la dernière course !'; return; }
+  const reste = Math.max(0, Math.ceil((gp.limite - (gp.solo ? performance.now() : horlogeCommune())) / 1000));
+  const suivant = nomCircuitGP(gp.ordre[gp.i + 1]);
+  zone.innerHTML = '';
+  const t = document.createElement('div');
+  t.innerHTML = 'Course suivante : <b></b> — départ dans <b>' + reste + ' s</b>' + (gp.solo ? '' : ' ou dès que tout le monde est prêt');
+  t.querySelector('b').textContent = suivant + ' (' + (gp.i + 2) + '/' + gp.n + ')';
+  zone.append(t);
+  if (!gp.solo) {
+    const p = document.createElement('div');
+    p.style.color = 'var(--gris)'; p.style.marginTop = '4px';
+    p.textContent = joueursPresents().map((j) => j.nom + (j.pret ? ' ✓' : ' …')).join('   ');
+    zone.append(p);
+  }
+  btn.classList.toggle('pret', jeu.pretMoi);
+  btn.textContent = jeu.pretMoi ? 'Prêt ✓ (cliquer pour annuler)' : gp.solo ? 'Course suivante ▶' : 'Prêt !';
+}
+setInterval(() => { if (jeu.gp && visible('ecran-resultats') && !$('res-gp').classList.contains('cache')) majAttenteGP(); }, 250);
+
+// Avant chaque course : nom du circuit, numéro, aperçu du tracé
+function afficherPresentationGP() {
+  const gp = jeu.gp, id = gp.ordre[gp.i], c = CIRCUITS_PRETS[id];
+  $('pres-numero').textContent = 'Course ' + (gp.i + 1) + '/' + gp.n;
+  $('pres-nom').textContent = c.nom;
+  $('pres-sous-titre').textContent = (c.sousTitre ? c.sousTitre + ' · ' : '') + texteTours(gp.tours);
+  const cv = $('pres-trace'), r = window.devicePixelRatio || 1;
+  cv.width = 440 * r; cv.height = 220 * r;
+  dessinerTrace(cv.getContext('2d'), c, 440, 220, 14, r, false);
+  const liste = $('pres-liste');
+  liste.innerHTML = '';
+  gp.ordre.forEach((x, i) => {
+    const sp = document.createElement('span');
+    sp.textContent = (i + 1) + '. ' + nomCircuitGP(x);
+    if (i === gp.i) sp.className = 'actuel'; else if (i < gp.i) sp.className = 'fait';
+    liste.append(sp);
+  });
+  montrer('ecran-gp-presentation');
+}
+
+// Fin du Grand Prix : podium (1er au centre, plus haut), motos aux couleurs des pilotes, confettis néon
+function afficherPodium() {
+  const gp = jeu.gp;
+  if (!gp) return;
+  cacher('ecran-resultats');
+  montrer('ecran-podium');
+  const cl = classementGP(gp);
+  $('podium-sous-titre').textContent = gp.n + ' courses · ' + texteTours(gp.tours) + ' par course'
+    + (gp.solo ? ' · temps total ' + formaterTemps(tempsTotalGP(cl[0])) : '');
+  dessinerPodium(cl.slice(0, 3));
+  const table = $('podium-table');
+  table.innerHTML = '';
+  entete(table, ['', 'Pilote', ...gp.ordre.map((x, i) => 'C' + (i + 1)), 'Total']);
+  [...table.querySelectorAll('th')].forEach((th, i) => { if (i >= 2 && i < 2 + gp.n) th.title = nomCircuitGP(gp.ordre[i - 2]); });
+  cl.forEach((e, k) => {
+    const tr = document.createElement('tr');
+    tr.append(td(e.parti ? '—' : ordinal(k + 1), 'rang'), cellulePilote(e, gp),
+      ...gp.ordre.map((x, i) => td(e.pts[i] === undefined || e.pts[i] === null ? '–' : String(e.pts[i]), 'petit-pts')),
+      td(totalPointsGP(e) + ' pts', 'pts'));
+    if (e.slot === jeu.slotMoi && !gp.solo) tr.className = 'moi';
+    if (e.parti) tr.className += ' parti';
+    table.append(tr);
+  });
+  $('btn-podium-rejouer').textContent = gp.solo ? 'Rejouer le Grand Prix' : 'Rejouer le Grand Prix (retour au salon)';
+  lancerConfettis();
+}
+function dessinerPodium(trois) {
+  const cv = $('podium-canvas'), r = window.devicePixelRatio || 1, W = 520, H = 250;
+  cv.width = W * r; cv.height = H * r;
+  const g = cv.getContext('2d');
+  g.scale(r, r);
+  const places = [{ k: 1, x: 90, h: 80, c: '#c9d3ff' }, { k: 0, x: 260, h: 115, c: '#ffd54a' }, { k: 2, x: 430, h: 55, c: '#ff9d5a' }];
+  for (const p of places) {
+    const e = trois[p.k];
+    const y = H - p.h, w = 140;
+    const gr = g.createLinearGradient(0, y, 0, H);
+    gr.addColorStop(0, p.c + '55'); gr.addColorStop(1, p.c + '10');
+    g.fillStyle = gr; g.fillRect(p.x - w / 2, y, w, p.h);
+    g.strokeStyle = p.c; g.lineWidth = 2; g.shadowColor = p.c; g.shadowBlur = 14;
+    g.strokeRect(p.x - w / 2, y, w, p.h); g.shadowBlur = 0;
+    g.fillStyle = p.c; g.textAlign = 'center';
+    g.font = '900 34px "Segoe UI", system-ui, sans-serif';
+    g.fillText(String(p.k + 1), p.x, y + 40);
+    if (!e) continue;
+    g.font = '700 13px "Segoe UI", system-ui, sans-serif'; g.fillStyle = '#e6ecff';
+    g.fillText(totalPointsGP(e) + ' pts', p.x, y + 60);
+    const m = document.createElement('canvas');                       // la moto du pilote, dans sa couleur ou son skin
+    m.dataset.l = 150; m.dataset.h = 64;
+    dessinerApercuMoto(m, VEHICULES[e.veh] ? e.veh : VEHICULE_DEFAUT, e.couleur);
+    g.drawImage(m, p.x - 75, y - 74, 150, 64);
+    g.font = '800 15px "Segoe UI", system-ui, "Noto Sans Devanagari", sans-serif';
+    g.fillStyle = e.couleur === ARC_EN_CIEL ? '#ffffff' : e.couleur;
+    g.fillText(e.nom, p.x, y - 80);
+  }
+}
+let confettis = null;
+function lancerConfettis() {
+  arreterConfettis();
+  const cv = $('podium-confettis'), r = window.devicePixelRatio || 1;
+  cv.width = innerWidth * r; cv.height = innerHeight * r;
+  const g = cv.getContext('2d'), couleurs = ['#00f0ff', '#ff2bd6', '#ffe14d', '#39ff88', '#b46bff', '#ff7a1a'];
+  const parts = Array.from({ length: 160 }, () => ({ x: Math.random() * cv.width, y: -Math.random() * cv.height, v: (60 + Math.random() * 120) * r,
+    a: Math.random() * 6.28, w: (Math.random() - 0.5) * 8, c: couleurs[Math.floor(Math.random() * couleurs.length)], d: Math.random() * 6.28 }));
+  let t0 = performance.now();
+  const pas = (t) => {
+    if (!confettis) return;
+    const dt = Math.min(0.05, (t - t0) / 1000); t0 = t;
+    g.clearRect(0, 0, cv.width, cv.height);
+    for (const p of parts) {
+      p.y += p.v * dt; p.x += Math.sin(p.d + t / 700) * 30 * dt * r; p.a += p.w * dt;
+      if (p.y > cv.height + 20) { p.y = -20; p.x = Math.random() * cv.width; }
+      g.save(); g.translate(p.x, p.y); g.rotate(p.a);
+      g.fillStyle = p.c; g.shadowColor = p.c; g.shadowBlur = 8 * r;
+      g.fillRect(-5 * r, -2.5 * r, 10 * r, 5 * r);
+      g.restore();
+    }
+    confettis = requestAnimationFrame(pas);
+  };
+  confettis = requestAnimationFrame(pas);
+}
+function arreterConfettis() {
+  if (confettis) cancelAnimationFrame(confettis);
+  confettis = null;
+  const cv = document.getElementById('podium-confettis');
+  if (cv) cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+}
+
+// Choix du mode (écran solo et salon) et liste des circuits du Grand Prix, dans l'ordre
+function construireListeGP(idZone) {
+  const zone = $(idZone);
+  zone.innerHTML = '';
+  GRAND_PRIX.forEach((id, i) => {
+    const c = CIRCUITS_PRETS[id];
+    if (!c) return;
+    const carte = document.createElement('button');
+    carte.type = 'button'; carte.className = 'circuit-carte'; carte.disabled = true;
+    const cv = document.createElement('canvas'), r = window.devicePixelRatio || 1;
+    cv.width = 160 * r; cv.height = 90 * r;
+    dessinerTrace(cv.getContext('2d'), c, 160, 90, 8, r, false);
+    const nom = document.createElement('span'); nom.className = 'nom';
+    const num = document.createElement('span'); num.className = 'num'; num.textContent = (i + 1) + '.';
+    nom.append(num, document.createTextNode(c.nom));
+    carte.append(cv, nom);
+    zone.append(carte);
+  });
+}
+function majModeUI() {
+  for (const [idMode, idCircuits, idListe, idLabel] of [['solo-mode', 'choix-circuit', 'solo-gp-liste', 'solo-label-circuit'],
+    ['salon-mode', 'salon-circuits', 'salon-gp-liste', 'salon-label-circuit']]) {
+    $(idMode).querySelectorAll('button').forEach((b) => {
+      b.classList.toggle('choisi', (b.dataset.mode === 'gp') === jeu.modeGP);
+      if (idMode === 'salon-mode') b.disabled = !Reseau.estHote;
+    });
+    $(idCircuits).classList.toggle('cache', jeu.modeGP);
+    $(idListe).classList.toggle('cache', !jeu.modeGP);
+    $(idLabel).textContent = jeu.modeGP ? 'Circuits du Grand Prix (dans l’ordre)' : 'Circuit';
+  }
+  $('btn-partir').textContent = jeu.modeGP ? 'Partir pour le Grand Prix 🏆' : 'Partir 🏁';
+}
+function choisirMode(gp, depuisSalon) {
+  if (depuisSalon && (!Reseau.estHote || jeu.mode !== 'salon')) return;
+  jeu.modeGP = gp;
+  try { localStorage.setItem('motos-lumiere-mode', gp ? 'gp' : 'simple'); } catch (e) {}
+  majModeUI();
+  if (depuisSalon) diffuserSalon();
 }
 
 // --- Clavier : touches PHYSIQUES (event.code), donc valables en AZERTY comme en QWERTY ---
@@ -6395,6 +7032,7 @@ addEventListener('keydown', (e) => {
   const k = TOUCHES_CONTROLES[controles][e.code];
   if (!k) return;
   e.preventDefault();
+  if (estSpectateur() && !e.repeat && (k === 'gauche' || k === 'droite')) changerSuivi(k === 'gauche' ? -1 : 1);
   touches[k] = true;
 });
 addEventListener('keyup', (e) => {
@@ -6449,7 +7087,29 @@ $('btn-perso-ok').onclick = fermerPerso;
 $('panneau-perso').addEventListener('mousedown', (e) => { if (e.target === e.currentTarget) fermerPerso(); });
 $('btn-solo').onclick = () => { lirePseudo(); afficherSolo(); };
 $('btn-multi').onclick = () => { lirePseudo(); afficherMulti('choix'); };
-$('btn-partir').onclick = () => { lirePseudo(); lancerSolo(); };
+$('btn-partir').onclick = () => { lirePseudo(); if (jeu.modeGP) lancerGrandPrixSolo(); else { jeu.gp = null; lancerSolo(); } };
+document.querySelectorAll('#solo-mode button').forEach((b) => { b.onclick = () => choisirMode(b.dataset.mode === 'gp', false); });
+document.querySelectorAll('#salon-mode button').forEach((b) => { b.onclick = () => choisirMode(b.dataset.mode === 'gp', true); });
+$('btn-gp-general').onclick = (e) => { e.currentTarget.blur(); jeu.etapeRes = 'general'; majResultats(); };
+$('btn-gp-course').onclick = (e) => { e.currentTarget.blur(); jeu.etapeRes = 'course'; majResultats(); };
+$('btn-gp-podium').onclick = (e) => { e.currentTarget.blur(); afficherPodium(); };
+$('btn-gp-pret').onclick = (e) => {
+  e.currentTarget.blur();
+  const gp = jeu.gp;
+  if (!gp || gp.fini || gp.resultats !== gp.i) return;
+  jeu.pretMoi = !jeu.pretMoi;
+  if (!gp.solo) {
+    if (Reseau.estHote) { const j = jeu.joueurs[0]; if (j) j.pret = jeu.pretMoi; diffuserSalon(); }
+    else envoyerMesChoix();
+  }
+  majAttenteGP();
+};
+$('btn-podium-rejouer').onclick = (e) => {
+  e.currentTarget.blur();
+  if (jeu.mode === 'solo') { lancerGrandPrixSolo(); return; }
+  if (jeu.mode === 'multi') retournerAuSalon();
+};
+$('btn-podium-menu').onclick = (e) => { e.currentTarget.blur(); retourMenu(); };
 $('btn-retour-solo').onclick = () => afficherMenu();
 $('btn-retour-multi').onclick = () => { if (visible('multi-rejoindre')) afficherMulti('choix'); else afficherMenu(); };
 $('btn-creer').onclick = () => { lirePseudo(); utiliserCircuit(circuitChoisi); creerPartie(); };
@@ -6526,6 +7186,10 @@ addEventListener('resize', redimensionner);
   if (params.has('lag')) { $('chk-latence').checked = true; }
   construireSelecteurCircuits('choix-circuit', choisirCircuitSolo);
   construireSelecteurCircuits('salon-circuits', choisirCircuitSalon);
+  construireListeGP('solo-gp-liste');
+  construireListeGP('salon-gp-liste');
+  try { jeu.modeGP = localStorage.getItem('motos-lumiere-mode') === 'gp'; } catch (e) {}
+  if (params.has('gp')) jeu.modeGP = params.get('gp') === '1';
   // Tours, véhicule et taille des motos : dernières valeurs choisies (ou ?tours=3&vehicule=lourd&taille=150)
   try {
     toursChoisis = borne(parseInt(localStorage.getItem('motos-lumiere-tours'), 10) || 1, TOURS_MIN, TOURS_MAX);
@@ -6571,7 +7235,7 @@ addEventListener('resize', redimensionner);
     // Tests : ?pret=1 coche « Prêt » dès que l'horloge est synchronisée (et à chaque retour au salon)
     if (params.get('pret') === '1') setInterval(() => { if (jeu.mode === 'salon' && !jeu.pretMoi && jeu.slotMoi > 0 && Reseau.echantillons.length >= 3) $('btn-pret').click(); }, 300);
   }
-  else if (auto === 'solo') { lirePseudo(); lancerSolo(); }
+  else if (auto === 'solo') { lirePseudo(); if (jeu.modeGP) lancerGrandPrixSolo(); else lancerSolo(); }
 })();
 
 // Accès de débogage depuis la console
@@ -6580,6 +7244,7 @@ window.__jeu = { jeu, Reseau, touches, get Circuit() { return Circuit; }, CIRCUI
   donnerPouvoir: (p) => donnerPouvoir(jeu.moi, p, performance.now() - POUVOIRS.DUREE_ROULETTE_MS), POUVOIRS, ENNEMIS, SERPENTS,
   positionSerpent, estAnaelle, couleurSpeciale, choisirControles, toucherEnnemi, pasSimulation, projeter, pointA, positionCrabe, PIEGES, PAS_SIMULATION,
   diffuser, surMessage, classement, placeGrille, retournerAuSalon, lancerCourseHote,
+  nouveauGP, compterCourseGP, classementGP, totalPointsGP, POINTS_GP, GRAND_PRIX, afficherPodium, lancerCourseGP,
   demarrerSolo: (circuit, vehicule) => { circuitChoisi = circuit; jeu.vehMoi = vehicule; lancerSolo(); } };
 </script>
 </body>

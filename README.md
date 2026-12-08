@@ -27,15 +27,19 @@ Ton **pseudo**, l'aperçu de **ta moto** (véhicule et couleur) avec le bouton *
 3. **Le salon** montre chaque joueur avec l'aperçu de sa moto (véhicule et couleur), son pseudo, son ping et une pastille **Prêt**.
    - Jusqu'au lancement, chacun peut modifier son **pseudo** et ouvrir **🎨 Personnaliser ma moto** : chaque changement
      s'affiche en direct chez tout le monde. Changer de moto ne retire pas le statut « Prêt ».
-   - Le créateur choisit le **circuit** et le **nombre de tours** jusqu'au lancement ; les autres voient ces choix en direct.
+   - Le créateur choisit le **mode** (Course simple ou Grand Prix, voir plus bas), le **circuit** et le **nombre de tours**
+     jusqu'au lancement ; les autres voient ces choix en direct.
    - Son bouton **Lancer la course** s'active dès qu'il y a au moins 2 joueurs et que tout le monde est prêt.
    - Au lancement, véhicules, couleurs et pseudos sont **figés** et envoyés une dernière fois à tous :
      tous les écrans utilisent exactement les mêmes valeurs.
 4. **Grille de départ** : 4 places en quinconce (2 rangées de 2) derrière la ligne, dans l'ordre d'arrivée dans le salon
    (le créateur en pole).
-5. Le gagnant est celui qui boucle **tous les tours** avec le meilleur temps total. **Dès que le premier a fini,
-   les autres ont 30 secondes** (compte à rebours affiché) ; ceux qui n'ont pas fini sont « Non classé »,
-   départagés par leur avancée. L'écran de fin affiche, du 1er au 4e : pseudo, véhicule, temps total et meilleur tour.
+5. Le gagnant est celui qui boucle **tous les tours** avec le meilleur temps total. **La course attend tout le monde** :
+   seul le **dernier pilote encore en course** a une limite. Dès que l'avant-dernier passe la ligne, il a **1 minute**
+   pour finir (compte à rebours bien visible chez lui et chez les autres) ; sinon il est « Non classé », à la dernière place.
+   Ceux qui ont fini restent sur la piste en **spectateurs** : leur moto devient transparente et ne touche plus personne,
+   et leur grande vue suit un pilote encore en course (← → pour en changer).
+   L'écran de fin affiche, du 1er au 4e : pseudo, véhicule, temps total et meilleur tour.
 6. **Rejouer** ramène tout le monde au salon, sur le même circuit : on peut de nouveau tout changer, chacun se remet
    **Prêt** et le créateur relance.
 
@@ -45,11 +49,48 @@ Le HUD complet n'est que dans ta vue ; la mini-carte montre toutes les motos et 
 s'affiche sous les chronos. Ton ping s'affiche en petit en bas de l'écran.
 
 **Arrivées et départs** :
-- On ne peut pas rejoindre une course déjà lancée (« Course en cours, attends la fin ») ni une partie pleine (4 joueurs).
+- On ne peut pas rejoindre une course déjà lancée (« Course en cours, attends la fin »), un Grand Prix en cours
+  (« Grand Prix en cours, attends la fin ») ni une partie pleine (4 joueurs).
 - Si un invité quitte la partie en pleine course, sa moto disparaît (« X a quitté la course ») et la course continue.
 - Si le créateur quitte la partie, tout le monde est prévenu et revient au menu.
 
-**Solo** : on roule seul, en plein écran.
+**Solo** : on roule seul, en plein écran, sans limite de temps.
+
+## Grand Prix
+
+Dans l'écran **Jouer solo** comme dans le salon (choix du créateur), on choisit le mode **Course simple** ou **Grand Prix**.
+En Grand Prix, le choix du circuit est remplacé par la liste des circuits, dans l'ordre ; le nombre de tours choisi (1 à 9)
+vaut pour toutes les courses. De 1 à 4 joueurs.
+
+- **Les 5 circuits à la suite** : Néon City, Cœur, मेरी छोटी शेरनी, Lune Rouge, LOSAM (ordre réglable dans la constante `GRAND_PRIX`).
+- **Avant chaque course** : présentation du circuit (nom, « Course 2/5 », aperçu du tracé), puis le compte à rebours habituel.
+- **Après chaque course** : le classement de la course (avec les points gagnés), puis le **classement général** :
+  place, pseudo et couleur, points de la dernière course (petite animation « +10 »), total, et flèche de progression
+  (▲ places gagnées, ▼ places perdues).
+- **Points** selon le nombre de pilotes **au départ de la course** (constante `POINTS_GP`) :
+
+  | Pilotes | 1er | 2e | 3e | 4e |
+  |---|---|---|---|---|
+  | 2 | 10 | 5 | – | – |
+  | 3 | 10 | 6 | 3 | – |
+  | 4 | 10 | 7 | 5 | 2 |
+
+  « Non classé » : 0 point. Si un joueur quitte le Grand Prix, le barème de chaque course suivante dépend du nombre de joueurs
+  encore là au départ.
+- **Égalité de points** : on départage au nombre de 1res places, puis de 2es places, etc., puis au temps total cumulé.
+- **Entre deux courses**, chacun peut changer de véhicule et de couleur (**🎨 Personnaliser**) puis cliquer **Prêt** :
+  la course suivante démarre quand tout le monde est prêt, ou automatiquement au bout de 30 secondes (compte à rebours affiché).
+  Bombes, tirs, missiles et pouvoirs en stock sont remis à zéro à chaque course : rien ne se garde d'une course à l'autre.
+- **En solo** : 10 points par course ; le classement montre surtout le **temps de chaque course**, le **temps total cumulé**
+  et ton **record personnel** sur chaque circuit (retenu par ton navigateur, pour chaque nombre de tours),
+  avec « Nouveau record ! » quand tu le bats.
+- **Fin du Grand Prix** : podium des 3 premiers (le 1er au centre, plus haut) avec leurs motos dans leurs couleurs ou skins,
+  confettis néon, et le classement complet avec les points de chaque course. **Rejouer le Grand Prix** ramène au salon avec
+  les mêmes joueurs (en solo : relance directement) ; **Retour au menu**.
+- **En réseau**, le créateur fait autorité : il calcule les classements et les points à partir des temps envoyés par chacun
+  (horloge commune) et les diffuse ; tous les écrans affichent exactement le même classement.
+  Un invité qui se déconnecte quitte la suite des courses : ses points restent affichés avec la mention « A quitté la partie »,
+  classé après tous les joueurs encore présents. Si le créateur se déconnecte, tout le monde est prévenu et revient au menu.
 
 ### Réseau (pour les curieux)
 
@@ -120,7 +161,10 @@ et éventuellement des rochers, des crabes et des serpents).
 - **O — flèches turbo** (10, vert foncé néon, dans le sens de la course) : passer dessus donne la vitesse maximale
   du boost pendant 1,5 s, **sans consommer la jauge**.
 - **S — serpents** (5), mêmes règles que dans la jungle.
-- **A — caisses et passage secret** : 12 caisses sur la boucle du A. La barre du A est un **passage secret**,
+- **Caisses bonus** : le tour du A reste de loin le plus riche (12 caisses), 4 dans le M, et seulement 2 dans chacun
+  des L, O et S, plus 2 sur la grande vague qui relie le M au L. Aucune dans le passage secret, et aucune sur une flèche
+  turbo ni sur le trajet d'un badge ou d'un serpent.
+- **A — passage secret** : La barre du A est un **passage secret**,
   fermé par un mur de briques tagué. Le mur bloque comme un mur de piste ; il se fissure à chaque tir et tombe après
   **3 tirs de rafale, 1 missile ou 1 onde de bombe**. Le passage s'ouvre alors pour tout le monde, puis le mur se
   reconstruit 20 s plus tard (seulement si aucune moto n'est dedans), au même moment sur tous les écrans.
